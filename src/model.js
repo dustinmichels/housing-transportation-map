@@ -1,4 +1,4 @@
-// LAI v3 cost model, reconstructed from the per-tract outputs written by fetch_lai.py.
+// LAI v3 cost model, reconstructed from the per-tract outputs written by fetch_lai.ts.
 
 // LAI v3 household profiles hh1..hh8 (HUD/DOT Location Affordability Index v3 documentation).
 export const PROFILES = [
@@ -14,7 +14,7 @@ export const PROFILES = [
 
 export const COUNTY = { "009": "Essex", "017": "Middlesex", "021": "Norfolk", "023": "Plymouth", "025": "Suffolk" };
 
-// Row layout written by fetch_lai.py.
+// Row layout written by fetch_lai.ts.
 export const R = { INC: 0, HMO: 1, AUTOS: 2, VMT: 3, TRIPS: 4, CAUTO: 5, CVMT: 6, CTRANSIT: 7, BIN: 8 };
 
 // show: which detail-panel parts each metric needs: inc(ome), h(ousing), t(ransportation), pct (share of income).

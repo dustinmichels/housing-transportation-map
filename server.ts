@@ -11,6 +11,7 @@ const server = Bun.serve({
     "/methodology.html": methodology,
     "/data/boston_lai_tracts.geojson": () => new Response(data("boston_lai_tracts.geojson")),
     "/data/mbta_lines.geojson": () => new Response(data("mbta_lines.geojson")),
+    "/data/gateway_cities.geojson": () => new Response(data("gateway_cities.geojson")),
   },
   development: process.env.NODE_ENV !== "production" && { hmr: true, console: true },
 });

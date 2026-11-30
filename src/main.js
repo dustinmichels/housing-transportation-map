@@ -87,7 +87,7 @@ for (const l of roads) if (l.type === "line") map.moveLayer(l.id, beforeLabels);
 showRoads(false);
 $("roads").addEventListener("change", e => showRoads(e.target.checked));
 
-// MBTA rail (fetch_transit.py), above roads, under labels. Official line colors; commuter rail drawn thinner, underneath.
+// MBTA rail (fetch_transit.ts), above roads, under labels. Official line colors; commuter rail drawn thinner, underneath.
 const LINE_COLORS = { RED: "#da291c", ORANGE: "#ed8b00", BLUE: "#003da5", GREEN: "#00843d", CR: "#80276c" };
 const isCR = ["==", ["get", "line"], "CR"];
 map.addSource("transit", { type: "geojson", data: new URL("data/mbta_lines.geojson", location.href).href });
@@ -100,6 +100,16 @@ map.addLayer({ id: "transit", type: "line", source: "transit", layout: transitLa
 } }, beforeLabels);
 $("transit").addEventListener("change", e => {
   for (const id of ["transit-casing", "transit"]) map.setLayoutProperty(id, "visibility", e.target.checked ? "visible" : "none");
+});
+
+// Gateway Cities (fetch_gateway.ts): dashed city outlines above tracts and rail, under labels.
+map.addSource("gateway", { type: "geojson", data: new URL("data/gateway_cities.geojson", location.href).href });
+map.addLayer({ id: "gateway-casing", type: "line", source: "gateway", layout: { ...join, visibility: "none" },
+  paint: { "line-color": "#fff", "line-width": 5 } }, beforeLabels);
+map.addLayer({ id: "gateway", type: "line", source: "gateway", layout: { ...join, visibility: "none" },
+  paint: { "line-color": "#1f5f8b", "line-width": 2.5, "line-dasharray": [2, 1] } }, beforeLabels);
+$("gateway").addEventListener("change", e => {
+  for (const id of ["gateway-casing", "gateway"]) map.setLayoutProperty(id, "visibility", e.target.checked ? "visible" : "none");
 });
 
 const bounds = new maplibregl.LngLatBounds();
