@@ -38,6 +38,23 @@ test("2026 conversion: renter and owner housing inflate separately", () => {
   }));
 });
 
+test("per-tract housing factors scale only that tract's renter and owner parts", () => {
+  const g = features[0].properties.geoid;
+  const conv = convert(features, { ...TO_2026, rent: 2, own: 1 }, { [g]: [3, 5] });
+  features.forEach((f, k) => f.properties.p.forEach((row, i) => {
+    const renter = f.properties.rent * f.properties.hr[i];
+    const want = k === 0 ? renter * 6 + (row[R.HMO] - renter) * 5 : row[R.HMO] + renter;
+    expect(conv[k].properties.p[i][R.HMO]).toBeCloseTo(want, 6);
+  }));
+});
+
+test("housing_2026.json has positive factors for every tract in both views", async () => {
+  const h = await Bun.file(`${import.meta.dir}/../data/housing_2026.json`).json();
+  for (const view of [h.residents, h.market]) for (const f of features) {
+    for (const v of view[f.properties.geoid]) expect(v).toBeGreaterThan(0);
+  }
+});
+
 test("slider formula reproduces converted T when income is binned in LAI dollars", () => {
   expect(worstT(convert(features, TO_2026), TO_2026.inc)).toBeLessThan(25);
 });

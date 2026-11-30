@@ -4,6 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Boston-area housing + transportation costs: what-if explorer</title>
+    <link rel="icon" type="image/svg+xml" href="./src/favicon.svg" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link
       href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap"
@@ -16,11 +17,8 @@
       <nav class="sidebar" aria-label="Map controls">
         <header class="brand">
           <span class="eyebrow">Boston area · census tracts</span>
-          <h1>Housing + Transportation costs</h1>
-          <p>
-            Where does a household's budget go? Color the map, pick a household, then click a tract
-            to take its costs apart.
-          </p>
+          <h1>Housing + Transportation</h1>
+          <p class="sub">Costs for the Greater Boston area</p>
         </header>
 
         <section>
@@ -37,13 +35,15 @@
           <h2 class="step"><span>3</span>Dollars</h2>
           <div id="year" class="chips" role="radiogroup" aria-label="Dollar year">
             <label class="chip"><input type="radio" name="year" value="2016" checked /><span>LAI (2016)</span></label>
-            <label class="chip"><input type="radio" name="year" value="2026" /><span>Estimated 2026</span></label>
+            <label class="chip"><input type="radio" name="year" value="2026" /><span>2026, residents</span></label>
+            <label class="chip"><input type="radio" name="year" value="market" /><span>2026, moving in</span></label>
           </div>
-          <p class="note">2026 restates prices and incomes; cars, driving and housing choices stay as modeled. <a href="methodology.html#y2026">How</a></p>
+          <p class="note">Residents: what current tenants and owners pay. Moving in: today's asking rents and buying costs. Cars and driving stay as modeled. <a href="methodology.html#y2026">How</a></p>
         </section>
 
         <footer class="source">
           <a class="doc-link" href="methodology.html"><i data-lucide="book-open"></i> Data and methodology</a>
+          <a class="doc-link" href="methodology.html#findings"><i data-lucide="chart-line"></i> Findings</a>
           Data: HUD/DOT
           <a
             href="https://www.hudexchange.info/programs/location-affordability-index/"
@@ -58,6 +58,19 @@
 
       <main id="map" aria-label="Map of census tracts">
         <div class="map-toggles">
+          <label class="toggle map-toggle">Basemap
+            <select id="basemap">
+              <option value="positron">Positron</option>
+              <option value="voyager">Voyager</option>
+              <option value="dark">Dark Matter</option>
+              <option value="liberty">OpenFreeMap Liberty</option>
+              <option value="ofm-bright">OpenFreeMap Bright</option>
+              <option value="ofm-positron">OpenFreeMap Positron</option>
+              <option value="ofm-dark">OpenFreeMap Dark</option>
+              <option value="ofm-fiord">OpenFreeMap Fiord</option>
+              <option value="satellite">Satellite (Esri)</option>
+            </select>
+          </label>
           <label class="toggle map-toggle"><input type="checkbox" id="roads" /> Roads and rail</label>
           <label class="toggle map-toggle"><input type="checkbox" id="transit" /> MBTA lines</label>
           <label class="toggle map-toggle"><input type="checkbox" id="gateway" /> Gateway Cities</label>

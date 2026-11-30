@@ -4,9 +4,9 @@ import "maplibre-gl/dist/maplibre-gl.css";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs" with { type: "file" };
 maplibregl.setWorkerUrl(workerUrl);
 import { COUNTY, METRICS, PROFILES, R, TO_2026, baseline, compute, convert, deriveCosts, metricValue } from "./model.js";
-import { BookOpen, Car, ExternalLink, House, RotateCcw, X, createIcons } from "lucide";
+import { BookOpen, Car, ChartLine, ExternalLink, House, RotateCcw, X, createIcons } from "lucide";
 
-const drawIcons = root => createIcons({ icons: { BookOpen, Car, ExternalLink, House, RotateCcw, X }, root });
+const drawIcons = root => createIcons({ icons: { BookOpen, Car, ChartLine, ExternalLink, House, RotateCcw, X }, root });
 drawIcons(document);
 
 const COLORS = ["#f7f4e9", "#f1dfb8", "#e8c088", "#d9985f", "#c0703f", "#9c4b2a", "#6e2f1b"];
@@ -15,7 +15,7 @@ const usd = v => "$" + Math.round(v).toLocaleString();
 const pct = v => v.toFixed(1) + "%";
 
 let features, costs, selected = null, state = null, hovered = null;
-let profile = 0, metric = "ht", incF = 1;
+let profile = 0, metric = "ht", incF = 1, yrTag = "";
 const byId = new Map();
 
 // ---- Sidebar menu ----
@@ -35,7 +35,7 @@ $("metrics").addEventListener("change", e => {
   restyle(); if (selected) renderPanel();
 });
 $("year").addEventListener("change", e => {
-  setYear(e.target.value === "2026");
+  setYear(e.target.value);
   restyle(); if (selected) select(byId.get(selected.properties.geoid));
 });
 
@@ -51,14 +51,24 @@ const tip = new maplibregl.Popup({ closeButton: false, closeOnClick: false, clas
 const placeName = ({ properties: p }) => `${p.town}, ${COUNTY[p.county]} Co.`;
 const tractNo = ({ properties: { geoid: g } }) => `Tract ${+g.slice(5, 9)}${g.slice(9) === "00" ? "" : "." + g.slice(9)}`;
 
-const [data] = await Promise.all([fetch("data/boston_lai_tracts.geojson").then(r => r.json()), map.once("load")]);
-const lai = { 2016: data.features, 2026: convert(data.features, TO_2026) };
-setYear(false);
+const [data, housing] = await Promise.all([
+  fetch("data/boston_lai_tracts.geojson").then(r => r.json()),
+  fetch("data/housing_2026.json").then(r => r.json()),
+  map.once("load"),
+]);
+// 2026: current residents' costs, growing at each tract's own ACS rate. market: housing at what a household moving in pays.
+const lai = {
+  2016: data.features,
+  2026: convert(data.features, TO_2026, housing.residents),
+  market: convert(data.features, { ...TO_2026, rent: 1, own: 1 }, housing.market),
+};
+setYear("2016");
 
-// Swap in tracts in LAI's dollars or estimated 2026 dollars; unit costs are re-derived from them.
-function setYear(is2026) {
-  features = lai[is2026 ? 2026 : 2016];
-  incF = is2026 ? TO_2026.inc : 1;
+// Swap in tracts in LAI's dollars or one of the estimated 2026 views; unit costs are re-derived from them.
+function setYear(mode) {
+  features = lai[mode];
+  incF = mode === "2016" ? 1 : TO_2026.inc;
+  yrTag = { 2016: "", 2026: " · est. 2026 $, residents", market: " · est. 2026 $, moving in" }[mode];
   for (const f of features) byId.set(f.properties.geoid, f);
   costs = deriveCosts(features);
   // LAI fixes each profile's income region-wide, so any tract shows it.
@@ -80,12 +90,41 @@ map.addLayer({ id: "selected-halo", type: "line", source: "tracts", filter: none
   paint: { "line-color": "#fff", "line-width": 6 } });
 map.addLayer({ id: "selected", type: "line", source: "tracts", filter: none, layout: join,
   paint: { "line-color": "#1e2721", "line-width": 2.5 } });
-// Positron's "roads" source-layer (roads, rail, road names). Lines are lifted above the tract fill so they read when on.
-const roads = map.getStyle().layers.filter(l => l["source-layer"] === "roads");
-const showRoads = on => { for (const l of roads) map.setLayoutProperty(l.id, "visibility", on ? "visible" : "none"); };
-for (const l of roads) if (l.type === "line") map.moveLayer(l.id, beforeLabels);
+// Road layers (roads, rail, road names): CARTO styles use "roads", OpenMapTiles styles "transportation*". Lines are lifted above the tract fill so they read when on.
+const isRoad = l => ["roads", "transportation", "transportation_name"].includes(l["source-layer"]);
+const showRoads = on => { for (const l of map.getStyle().layers) if (isRoad(l)) map.setLayoutProperty(l.id, "visibility", on ? "visible" : "none"); };
+for (const l of map.getStyle().layers) if (isRoad(l) && l.type === "line") map.moveLayer(l.id, beforeLabels);
 showRoads(false);
 $("roads").addEventListener("change", e => showRoads(e.target.checked));
+
+// Basemap switch: setStyle drops our sources/layers, so transformStyle carries them over in the same stacking as above.
+const ESRI_SAT = { version: 8, sources: { sat: { type: "raster", tileSize: 256, attribution: "Imagery © Esri, Maxar, Earthstar Geographics",
+  tiles: ["https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"] } },
+  layers: [{ id: "sat", type: "raster", source: "sat" }] };
+const BASEMAPS = {
+  positron: "https://basemaps.cartocdn.com/gl/positron-gl-style/style.json",
+  voyager: "https://basemaps.cartocdn.com/gl/voyager-gl-style/style.json",
+  dark: "https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json",
+  liberty: "https://tiles.openfreemap.org/styles/liberty",
+  "ofm-bright": "https://tiles.openfreemap.org/styles/bright",
+  "ofm-positron": "https://tiles.openfreemap.org/styles/positron",
+  "ofm-dark": "https://tiles.openfreemap.org/styles/dark",
+  "ofm-fiord": "https://tiles.openfreemap.org/styles/fiord",
+  satellite: ESRI_SAT,
+};
+const OWN = ["tracts", "transit", "gateway", "area"], ON_TOP = ["selected-halo", "selected"];
+$("basemap").addEventListener("change", e => map.setStyle(BASEMAPS[e.target.value], { transformStyle: (prev, next) => {
+  const mine = prev.layers.filter(l => OWN.includes(l.source));
+  const vis = $("roads").checked ? "visible" : "none";
+  const base = next.layers.map(l => isRoad(l) ? { ...l, layout: { ...l.layout, visibility: vis } } : l);
+  const roadLines = base.filter(l => isRoad(l) && l.type === "line");
+  const rest = base.filter(l => !roadLines.includes(l));
+  const at = rest.findIndex(l => l.type === "symbol");
+  const under = [...mine.slice(0, 2), ...roadLines, ...mine.filter(l => !ON_TOP.includes(l.id)).slice(2)];
+  rest.splice(at < 0 ? rest.length : at, 0, ...under);
+  return { ...next, sources: { ...next.sources, ...Object.fromEntries(OWN.map(s => [s, prev.sources[s]])) },
+    layers: [...rest, ...mine.filter(l => ON_TOP.includes(l.id))] };
+} }));
 
 // MBTA rail (fetch_transit.ts), above roads, under labels. Official line colors; commuter rail drawn thinner, underneath.
 const LINE_COLORS = { RED: "#da291c", ORANGE: "#ed8b00", BLUE: "#003da5", GREEN: "#00843d", CR: "#80276c" };
@@ -103,14 +142,23 @@ $("transit").addEventListener("change", e => {
 });
 
 // Gateway Cities (fetch_gateway.ts): dashed city outlines above tracts and rail, under labels.
-map.addSource("gateway", { type: "geojson", data: new URL("data/gateway_cities.geojson", location.href).href });
+map.addSource("gateway", { type: "geojson", data: new URL("data/gateway_cities.geojson", location.href).href, promoteId: "name" });
+// Invisible until hovered; lightly tints the hovered city when zoomed out (see CITY_ZOOM).
+map.addLayer({ id: "gateway-fill", type: "fill", source: "gateway", layout: { visibility: "none" }, paint: {
+  "fill-color": "#1f5f8b", "fill-opacity": ["case", ["boolean", ["feature-state", "hover"], false], 0.4, 0],
+} }, beforeLabels);
 map.addLayer({ id: "gateway-casing", type: "line", source: "gateway", layout: { ...join, visibility: "none" },
   paint: { "line-color": "#fff", "line-width": 5 } }, beforeLabels);
 map.addLayer({ id: "gateway", type: "line", source: "gateway", layout: { ...join, visibility: "none" },
   paint: { "line-color": "#1f5f8b", "line-width": 2.5, "line-dasharray": [2, 1] } }, beforeLabels);
 $("gateway").addEventListener("change", e => {
-  for (const id of ["gateway-casing", "gateway"]) map.setLayoutProperty(id, "visibility", e.target.checked ? "visible" : "none");
+  for (const id of ["gateway-fill", "gateway-casing", "gateway"]) map.setLayoutProperty(id, "visibility", e.target.checked ? "visible" : "none");
 });
+
+// Data area outline (fetch_area.ts): outer edge of all LAI tracts, always shown.
+map.addSource("area", { type: "geojson", data: new URL("data/study_area.geojson", location.href).href });
+map.addLayer({ id: "area", type: "line", source: "area", layout: join,
+  paint: { "line-color": "#1e2721", "line-width": 1.5, "line-opacity": 0.7 } }, beforeLabels);
 
 const bounds = new maplibregl.LngLatBounds();
 for (const f of features) {
@@ -130,15 +178,32 @@ const setHover = id => {
   hovered = id;
   if (id) map.setFeatureState({ source: "tracts", id }, { hover: true });
 };
+// Below this zoom, with Gateway Cities on, hovering inside a city shows the city instead of the tract.
+const CITY_ZOOM = 11;
+let hoveredCity = null;
+const setCityHover = name => {
+  if (hoveredCity === name) return;
+  if (hoveredCity) map.setFeatureState({ source: "gateway", id: hoveredCity }, { hover: false });
+  hoveredCity = name;
+  if (name) map.setFeatureState({ source: "gateway", id: name }, { hover: true });
+};
 map.on("mousemove", "fill", e => {
+  map.getCanvas().style.cursor = "pointer";
+  const city = $("gateway").checked && map.getZoom() < CITY_ZOOM
+    && map.queryRenderedFeatures(e.point, { layers: ["gateway-fill"] })[0];
+  if (city) {
+    setHover(null); setCityHover(city.properties.name);
+    tip.setLngLat(e.lngLat).setHTML(`<b>${city.properties.name}</b> <span class="sub">Gateway City</span>`).addTo(map);
+    return;
+  }
+  setCityHover(null);
   const f = byId.get(e.features[0].properties.geoid);
   setHover(f.properties.geoid);
-  map.getCanvas().style.cursor = "pointer";
   const v = metricValue(f.properties, profile, metric);
   tip.setLngLat(e.lngLat).setHTML(`<b>${placeName(f)}</b> <span class="sub">${tractNo(f)}</span><br>${METRICS[metric].long}:
     <span class="num">${v === null ? "no data" : METRICS[metric].fmt(v)}</span>`).addTo(map);
 });
-map.on("mouseleave", "fill", () => { setHover(null); map.getCanvas().style.cursor = ""; tip.remove(); });
+map.on("mouseleave", "fill", () => { setHover(null); setCityHover(null); map.getCanvas().style.cursor = ""; tip.remove(); });
 map.on("click", "fill", e => select(byId.get(e.features[0].properties.geoid)));
 document.addEventListener("keydown", e => { if (e.key === "Escape" && selected) close(); });
 
@@ -161,7 +226,7 @@ function restyle() {
 
   const m = METRICS[metric];
   const n = breaks.length;
-  const yr = incF !== 1 && !["autos", "vmt"].includes(metric) ? " · est. 2026 $" : "";
+  const yr = !["autos", "vmt"].includes(metric) ? yrTag : "";
   $("legend").innerHTML = `<div class="legend-title">${m.long}${yr}</div>` +
     `<div class="legend-bar">${COLORS.slice(0, n + 1).map(c => `<i style="background:${c}"></i>`).join("")}</div>` +
     `<div class="legend-ticks num">${breaks.map(b => `<span>${m.fmt(b)}</span>`).join("")}</div>`;
@@ -192,8 +257,8 @@ function close() {
 function slider(key, label, min, max, step) {
   return `<div class="slider">
     <div class="slider-top"><label for="${key}">${label}</label><span class="num" id="${key}-v"></span></div>
-    <input type="range" id="${key}" min="${min}" max="${max}" step="${step}" value="${state[key]}">
-    <div class="slider-base" id="${key}-b"></div></div>`;
+    <div class="track"><input type="range" id="${key}" min="${min}" max="${max}" step="${step}" value="${state[key]}"><span class="orig" id="${key}-o" hidden></span></div>
+    <div class="slider-base"><span id="${key}-b"></span><span class="num" id="${key}-c"></span></div></div>`;
 }
 
 function renderPanel() {
@@ -203,7 +268,7 @@ function renderPanel() {
   panel.innerHTML = `
     <header class="panel-head">
       <div><h2>${placeName(selected)}</h2>
-        <div class="sub">${tractNo(selected)} · GEOID ${selected.properties.geoid}${metric === "mhi" ? "" : " · " + PROFILES[profile].name}${incF !== 1 ? " · est. 2026 $" : ""}</div></div>
+        <div class="sub">${tractNo(selected)} · GEOID ${selected.properties.geoid}${metric === "mhi" ? "" : " · " + PROFILES[profile].name}${yrTag}</div></div>
       <button class="icon" id="close" aria-label="Close panel"><i data-lucide="x"></i></button>
     </header>
     <div id="bars"></div>
@@ -230,6 +295,7 @@ function renderPanel() {
   for (const k of ["inc", "hmo", "autos", "vmt", "trips"]) {
     $(k)?.addEventListener("input", e => {
       s[k] = +e.target.value;
+      s.touched = true;
       if (k === "autos" && s.link && s.milesPerCar !== null) s.vmt = s.autos * s.milesPerCar;
       if (k === "vmt" && s.autos > 0) s.milesPerCar = s.vmt / s.autos;
       update();
@@ -245,20 +311,30 @@ function update() {
   const s = state, r = compute(s, costs.binCost, incF);
   const b = compute({ ...s, inc: s.base.inc, hmo: s.base.h / 12, autos: s.base.autos, vmt: s.base.vmt, trips: s.base.trips }, costs.binCost, incF);
   const has = k => METRICS[metric].show.includes(k), H = has("h"), T = has("t");
-  const show = (k, txt, baseTxt, changed) => {
+  const show = (k, txt, base, baseTxt, changed, cost, tip) => {
     if (!$(k)) return;
-    $(k).value = s[k];
+    const el = $(k);
+    el.value = s[k];
     const v = $(k + "-v");
     v.textContent = txt;
     v.classList.toggle("changed", changed);
+    // Marker at the model value; the offset keeps it centered under where the 16px thumb sat.
+    const f = Math.min(1, Math.max(0, (base - el.min) / (el.max - el.min))), o = $(k + "-o");
+    o.hidden = !changed;
+    o.style.left = `calc(${f * 100}% + ${(0.5 - f) * 16}px)`;
     $(k + "-b").textContent = "model: " + baseTxt;
+    const c = $(k + "-c");
+    c.textContent = cost === undefined ? "" : usd(cost) + "/yr";
+    c.title = tip ?? "";
   };
-  show("inc", usd(s.inc), usd(s.base.inc), Math.abs(s.inc - s.base.inc) >= 1);
-  show("hmo", usd(s.hmo), usd(s.base.h / 12), Math.abs(s.hmo * 12 - s.base.h) >= 12);
-  show("autos", s.autos.toFixed(2), s.base.autos.toFixed(2), Math.abs(s.autos - s.base.autos) >= 0.005);
-  show("vmt", Math.round(s.vmt).toLocaleString(), Math.round(s.base.vmt).toLocaleString(), Math.abs(s.vmt - s.base.vmt) >= 1);
-  show("trips", Math.round(s.trips).toLocaleString(), Math.round(s.base.trips).toLocaleString(), Math.abs(s.trips - s.base.trips) >= 1);
-
+  show("inc", usd(s.inc), s.base.inc, usd(s.base.inc), Math.abs(s.inc - s.base.inc) >= 1);
+  show("hmo", usd(s.hmo), s.base.h / 12, usd(s.base.h / 12), Math.abs(s.hmo * 12 - s.base.h) >= 12);
+  show("autos", s.autos.toFixed(2), s.base.autos, s.base.autos.toFixed(2), Math.abs(s.autos - s.base.autos) >= 0.005, r.own,
+    `${s.autos.toFixed(2)} cars × ${usd(r.c.auto)} per car per year (LAI cost for this income bin)`);
+  show("vmt", Math.round(s.vmt).toLocaleString(), s.base.vmt, Math.round(s.base.vmt).toLocaleString(), Math.abs(s.vmt - s.base.vmt) >= 1, r.drive,
+    `${Math.round(s.vmt).toLocaleString()} miles × $${r.c.mile.toFixed(3)} per mile (LAI cost for this income bin)`);
+  show("trips", Math.round(s.trips).toLocaleString(), s.base.trips, Math.round(s.base.trips).toLocaleString(), Math.abs(s.trips - s.base.trips) >= 1, r.transit,
+    `${Math.round(s.trips).toLocaleString()} trips × $${s.tripCost.toFixed(2)} per trip (this tract's modeled average)`);
   // Share of income spent on the parts this metric covers; benchmarks are CNT's 45% H+T, 30% H, 15% T.
   const part = x => (H ? x.h : 0) + (T ? x.t : 0);
   const bench = H && T ? 45 : H ? 30 : 15, what = H && T ? "H+T" : H ? "housing" : "transportation";
@@ -272,7 +348,7 @@ function update() {
       <div class="bar">${H ? seg(x.h, "house") : ""}${T && H ? seg(x.t, "trans") : T ? seg(x.own, "own") + seg(x.drive, "drive") + seg(x.transit, "transit") : ""}
       <span class="tick" style="left:${bench / scale * 100}%"><b>${bench}%</b></span><span class="tick" style="left:${100 / scale * 100}%"><b>100%</b></span></div>`;
   };
-  $("bars").innerHTML = !has("pct") ? "" : `<div class="bars">${bar(b, "Model")}${bar(r, "Your scenario")}
+  $("bars").innerHTML = !has("pct") ? "" : `<div class="bars">${bar(b, "Model")}<div class="${s.touched ? "" : "idle"}">${bar(r, "Your scenario")}</div>
     <div class="keys">${H ? `<span><i class="house"></i>Housing</span>` : ""}${T && H ? `<span><i class="trans"></i>Transportation</span>` : T ? `<span><i class="own"></i>Owning cars</span><span><i class="drive"></i>Driving</span><span><i class="transit"></i>Transit</span>` : ""}</div>
     <div class="sub">Share of income spent on ${what}</div></div>`;
 

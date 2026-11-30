@@ -8,50 +8,55 @@ const FILLS = { "009": "#d7e1d1", "017": "#c7d5c0", "021": "#dbe4d5", "023": "#c
 const W = 720;
 const BOSTON = [-71.0589, 42.3601];
 
+// Only the methodology page has the locator map; other doc pages share the tooltips below.
 const svg = document.getElementById("tracts");
-const { features } = await fetch("data/boston_lai_tracts.geojson").then(r => r.json());
-const polys = f => f.geometry.type === "Polygon" ? [f.geometry.coordinates] : f.geometry.coordinates;
+if (svg) await drawLocator(svg);
 
-let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
-for (const f of features) for (const p of polys(f)) for (const [x, y] of p[0]) {
-  x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y);
-}
-// Equirectangular, x scaled by cos(latitude): accurate enough at metro scale.
-const kx = Math.cos((y0 + y1) / 2 * Math.PI / 180);
-const s = W / ((x1 - x0) * kx);
-const H = Math.ceil((y1 - y0) * s);
-const px = ([x, y]) => [(x - x0) * kx * s, (y1 - y) * s];
-svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+async function drawLocator(svg) {
+  const { features } = await fetch("data/boston_lai_tracts.geojson").then(r => r.json());
+  const polys = f => f.geometry.type === "Polygon" ? [f.geometry.coordinates] : f.geometry.coordinates;
 
-const d = {}, sum = {}, n = {};
-for (const f of features) {
-  const c = f.properties.county;
-  d[c] ??= ""; sum[c] ??= [0, 0]; n[c] = (n[c] ?? 0) + 1;
-  for (const p of polys(f)) for (const ring of p) {
-    d[c] += "M" + ring.map(pt => px(pt).map(v => v.toFixed(1)).join(",")).join("L") + "Z";
+  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+  for (const f of features) for (const p of polys(f)) for (const [x, y] of p[0]) {
+    x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y);
   }
-  const [cx, cy] = px(polys(f)[0][0][0]);
-  sum[c][0] += cx; sum[c][1] += cy;
+  // Equirectangular, x scaled by cos(latitude): accurate enough at metro scale.
+  const kx = Math.cos((y0 + y1) / 2 * Math.PI / 180);
+  const s = W / ((x1 - x0) * kx);
+  const H = Math.ceil((y1 - y0) * s);
+  const px = ([x, y]) => [(x - x0) * kx * s, (y1 - y) * s];
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+
+  const d = {}, sum = {}, n = {};
+  for (const f of features) {
+    const c = f.properties.county;
+    d[c] ??= ""; sum[c] ??= [0, 0]; n[c] = (n[c] ?? 0) + 1;
+    for (const p of polys(f)) for (const ring of p) {
+      d[c] += "M" + ring.map(pt => px(pt).map(v => v.toFixed(1)).join(",")).join("L") + "Z";
+    }
+    const [cx, cy] = px(polys(f)[0][0][0]);
+    sum[c][0] += cx; sum[c][1] += cy;
+  }
+  const ns = "http://www.w3.org/2000/svg";
+  const el = (tag, attrs, text) => {
+    const e = document.createElementNS(ns, tag);
+    for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+    if (text) e.textContent = text;
+    return svg.appendChild(e);
+  };
+  for (const c of Object.keys(COUNTIES)) el("path", { d: d[c], fill: FILLS[c], stroke: "#edf1ea", "stroke-width": 0.5, "fill-rule": "evenodd" });
+  // Labels at the mean of tract anchor points; Suffolk sits under the Boston marker, so nudge it.
+  for (const [c, name] of Object.entries(COUNTIES)) {
+    const [lx, ly] = [sum[c][0] / n[c], sum[c][1] / n[c] + (c === "025" ? 26 : 0)];
+    const t = el("text", { x: lx.toFixed(0), y: ly.toFixed(0), "text-anchor": "middle", class: "county-label" }, name + " ");
+    const sp = document.createElementNS(ns, "tspan");
+    sp.setAttribute("class", "n"); sp.textContent = n[c];
+    t.appendChild(sp);
+  }
+  const [bx, by] = px(BOSTON);
+  el("circle", { cx: bx.toFixed(1), cy: by.toFixed(1), r: 3, class: "city" });
+  el("text", { x: (bx + 7).toFixed(1), y: (by - 6).toFixed(1), class: "city-label" }, "Boston");
 }
-const ns = "http://www.w3.org/2000/svg";
-const el = (tag, attrs, text) => {
-  const e = document.createElementNS(ns, tag);
-  for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
-  if (text) e.textContent = text;
-  return svg.appendChild(e);
-};
-for (const c of Object.keys(COUNTIES)) el("path", { d: d[c], fill: FILLS[c], stroke: "#edf1ea", "stroke-width": 0.5, "fill-rule": "evenodd" });
-// Labels at the mean of tract anchor points; Suffolk sits under the Boston marker, so nudge it.
-for (const [c, name] of Object.entries(COUNTIES)) {
-  const [lx, ly] = [sum[c][0] / n[c], sum[c][1] / n[c] + (c === "025" ? 26 : 0)];
-  const t = el("text", { x: lx.toFixed(0), y: ly.toFixed(0), "text-anchor": "middle", class: "county-label" }, name + " ");
-  const sp = document.createElementNS(ns, "tspan");
-  sp.setAttribute("class", "n"); sp.textContent = n[c];
-  t.appendChild(sp);
-}
-const [bx, by] = px(BOSTON);
-el("circle", { cx: bx.toFixed(1), cy: by.toFixed(1), r: 3, class: "city" });
-el("text", { x: (bx + 7).toFixed(1), y: (by - 6).toFixed(1), class: "city-label" }, "Boston");
 
 // Acronym tooltips: wrap every glossary term in page text with <abbr>; one shared tip shows instantly on hover, focus or click.
 const ACRONYMS = {

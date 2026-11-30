@@ -18,8 +18,8 @@ h1, h2, h3 { margin: 0; }
 /* ---- Sidebar menu ---- */
 .sidebar { display: flex; flex-direction: column; gap: 22px; overflow-y: auto; padding: 22px 20px; background: var(--panel); border-right: 1px solid var(--rule); }
 .eyebrow { text-transform: uppercase; letter-spacing: .08em; font-size: 11px; font-weight: 600; color: var(--accent); }
-.brand h1 { font-size: 21px; line-height: 1.2; margin: 4px 0 8px; }
-.brand p { margin: 0; color: var(--sub); font-size: 13px; }
+.brand h1 { font-size: 21px; line-height: 1.2; margin: 4px 0 2px; }
+.brand p { margin: 0 0 8px; }
 .step { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; margin-bottom: 10px; }
 .step span { display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--ink); color: #fff; font-size: 11px; }
 
@@ -82,7 +82,11 @@ h1, h2, h3 { margin: 0; }
 .slider { margin: 10px 0 12px; }
 .slider-top { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; }
 .slider input[type=range] { width: 100%; margin: 4px 0 0; accent-color: var(--accent); }
-.slider-base { color: var(--sub); font-size: 11.5px; }
+.slider-base { color: var(--sub); font-size: 11.5px; display: flex; justify-content: space-between; gap: 8px; }
+.slider-base [title]:not([title=""]) { cursor: help; text-decoration: underline dotted; }
+.track { position: relative; }
+.orig { position: absolute; top: 2px; bottom: -4px; width: 0; border-left: 2px solid var(--sub); transform: translateX(-1px); pointer-events: none; }
+.idle { opacity: .4; filter: grayscale(1); }
 .changed { color: var(--up); font-weight: 600; }
 .toggle { display: flex; gap: 6px; align-items: center; font-size: 12.5px; color: var(--sub); }
 .toggle input { accent-color: var(--accent); }
@@ -93,6 +97,7 @@ h1, h2, h3 { margin: 0; }
 .map-toggle input:checked { background: var(--accent); }
 .map-toggle input:checked::after { transform: translateX(12px); }
 .map-toggle input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.map-toggle select { font: inherit; border: 0; background: transparent; color: inherit; cursor: pointer; }
 
 .btn { font: inherit; font-weight: 500; padding: 7px 14px; border: 1px solid var(--ink); border-radius: 6px; background: #fff; cursor: pointer; }
 .btn:hover { background: var(--ink); color: #fff; }

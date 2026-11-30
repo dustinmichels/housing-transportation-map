@@ -12,7 +12,8 @@
  * the 2026-dollar conversion uses them to inflate renter and owner housing separately.
  */
 
-const LAYER = "https://services.arcgis.com/VTyQ9soqVukalItT/arcgis/rest/services/Location_Affordability_Index_v3/FeatureServer/0";
+export const LAYER = "https://services.arcgis.com/VTyQ9soqVukalItT/arcgis/rest/services/Location_Affordability_Index_v3/FeatureServer/0";
+export const AREA = "GEOID LIKE '25%' AND area_stfid = 14460"; // MA part of the Boston CBSA
 const COLS = [
   "control_hh_income",
   "model_h_cost",
@@ -99,7 +100,7 @@ async function main() {
   const feats: Feature<LaiAttrs>[] = [];
   for (let offset = 0; ; offset += 1000) {
     const page = await arcgis<LaiAttrs>(LAYER, {
-      where: "GEOID LIKE '25%' AND area_stfid = 14460",
+      where: AREA,
       outFields: FIELDS.join(","),
       outSR: 4326,
       geometryPrecision: 5,

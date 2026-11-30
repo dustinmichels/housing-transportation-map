@@ -87,7 +87,7 @@ export function compute(s, binCost, incF = 1) {
 export const TO_2026 = {
   inc: 1.569,       // ACS metro median household income, 2012-16 5-yr -> 2025 1-yr, × Boston CPI-U 2025 -> 2026
   rent: 1.807,      // ACS metro median gross rent, same years, × Boston CPI rent of primary residence
-  own: 1.399,       // ACS metro median selected monthly owner costs, same years, × Boston CPI-U
+  own: 1.451,       // ACS metro median owner costs for homes with a mortgage (LAI's owner input), same years, × Boston CPI-U
   vehicle: 1.243,   // CPI new and used motor vehicles, 2016 -> 2026
   finance: 2.223,   // vehicle factor × 60-month new-car loan rate, 4.14% -> 7.40%
   insurance: 1.795, // CPI motor vehicle insurance, 2016 -> 2026
@@ -101,14 +101,16 @@ const CAR = [[2396, 73, 657.3], [2478, 133, 732], [2586, 182, 755.6], [2727, 211
 const MPG = 21.6, LAI_GAS = 3.745; // LAI's per-mile fuel cost: 2014 Boston-region gas price ÷ national mpg
 
 // Tracts with every dollar value restated by factors f; cars, miles and trips are unchanged.
-export function convert(features, f) {
+// k (optional, from fetch_housing.ts): geoid -> [renter, owner] multipliers on f.rent and f.own for that tract.
+export function convert(features, f, k = {}) {
   const car = CAR.map(([sf, fin, fix]) => (sf * f.vehicle + fin * f.finance + fix * f.insurance) / (sf + fin + fix));
   return features.map(({ type, geometry, properties: p }) => ({ type, geometry, properties: { ...p,
     mhi: p.mhi && p.mhi * f.inc,
     p: p.p.map((row, i) => {
       const r = row.slice(), renter = p.rent * p.hr[i]; // LAI's H = renter share × renter H + owner share × owner H
+      const [kr, ko] = k[p.geoid] ?? [1, 1];
       r[R.INC] *= f.inc;
-      r[R.HMO] = renter * f.rent + (row[R.HMO] - renter) * f.own;
+      r[R.HMO] = renter * f.rent * kr + (row[R.HMO] - renter) * f.own * ko;
       r[R.CAUTO] *= car[row[R.BIN] - 1];
       // Per mile = fuel + upkeep: reprice fuel at the new gas price, inflate the rest.
       if (row[R.VMT] > 0) r[R.CVMT] = row[R.VMT] * (f.gas / MPG + (row[R.CVMT] / row[R.VMT] - LAI_GAS / MPG) * f.maint);

@@ -7,6 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Condensed:wght@500;600&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="./src/doc.css">
+<link rel="icon" type="image/svg+xml" href="./src/favicon.svg">
 </head>
 <body>
 <div class="page">
@@ -38,6 +39,7 @@
     <li><a href="#extract">Extraction</a></li>
     <li><a href="#browser">In the browser</a></li>
     <li><a href="#profiles">Households</a></li>
+    <li><a href="#findings">Findings</a></li>
     <li><a href="#limits">Limitations</a></li>
     <li><a href="#refs">References</a></li>
   </ol>
@@ -79,24 +81,228 @@
 </section>
 
 <section class="sec" id="lai">
-  <header><span class="no">3</span><h2>How LAI produces each number</h2><p>A statistical model, not a spending survey.</p></header>
+  <header><span class="no">3</span><h2>How LAI produces each number</h2><p>A statistical model, not a spending survey. Every coefficient below is from HUD's <cite>LAI Version 3: Data and Methodology</cite> (2019), Tables 5–13.</p></header>
   <div class="body">
-    <p>HUD and DOT built LAI with the Center for Neighborhood Technology (CNT), the group behind the H+T Affordability Index.</p>
-    <h3>The models</h3>
-    <ul>
-      <li><b>A simultaneous-equation model</b> predicts six outcomes together, each for owners and for renters: housing cost, cars per household and transit commute share. Fitting them jointly lets them influence each other; owner and renter housing costs, for example, move together.</li>
-      <li><b>A separate regression for miles driven</b>, fitted on the Illinois odometer data and run once per household rather than by tenure.</li>
-      <li>About 18 predictors: household density, block density, job and retail access, local job and retail density, median commute distance, share of rentals, share of single-family detached homes, median rooms, tract income relative to the region, household size and commuters. Housing cost is trained on ACS median gross rent (renters) and median selected monthly owner costs (owners).</li>
-    </ul>
+    <p>HUD and DOT built LAI with the Center for Neighborhood Technology (CNT), the group behind the H+T Affordability Index. Two models are fitted once, nationally, on all 72,241 occupied tracts. They are then re-run for each tract with a fixed household in place of the tract's real residents.</p>
+    <div class="legend"><span class="k-house">Housing</span><span class="k-own">Cars</span><span class="k-drive">Miles driven</span><span class="k-transit">Transit</span></div>
+
+    <h3>End to end</h3>
+    <figure class="fig">
+      <svg viewBox="0 0 880 392" role="img" aria-label="Flowchart. ACS, TIGER and LODES data become 24 tract variables, which train a joint model of cars, housing cost and transit share and a miles-driven model fitted on Illinois odometer readings. Both are run per household profile. Car, mile and transit predictions are priced with CES, EIA and NTD costs into T; predicted housing cost is H; owner and renter results are blended and divided by income.">
+        <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
+        <rect class="src" x="1" y="10" width="170" height="34" rx="4"/><text class="t" x="13" y="32">ACS 2012–16</text>
+        <rect class="src" x="1" y="52" width="170" height="34" rx="4"/><text class="t" x="13" y="74">TIGER/Line 2016</text>
+        <rect class="src" x="1" y="94" width="170" height="34" rx="4"/><text class="t" x="13" y="116">LODES jobs 2014</text>
+        <rect class="src" x="1" y="150" width="170" height="34" rx="4"/><text class="t" x="13" y="172">Illinois odometers</text>
+        <rect class="src" x="1" y="262" width="170" height="34" rx="4"/><text class="t" x="13" y="284">CES car costs</text>
+        <rect class="src" x="1" y="304" width="170" height="34" rx="4"/><text class="t" x="13" y="326">EIA gas, 21.6 mpg</text>
+        <rect class="src" x="1" y="346" width="170" height="34" rx="4"/><text class="t" x="13" y="368">NTD fares 2014</text>
+
+        <rect class="box" x="215" y="10" width="170" height="118"/>
+        <text class="t" x="227" y="34">24 tract variables</text>
+        <text x="227" y="54">18 inputs, 6 outcomes</text>
+        <text x="227" y="72">for 72,241 tracts</text>
+        <text x="227" y="92">ln or √ to straighten,</text>
+        <text x="227" y="110">then z-scored</text>
+
+        <rect class="box" x="430" y="10" width="180" height="100"/>
+        <text class="t" x="442" y="34">Joint model (SEM)</text>
+        <text x="442" y="54">6 equations: cars,</text>
+        <text x="442" y="72">housing cost, transit</text>
+        <text x="442" y="90">share × owner, renter</text>
+        <rect class="k-drive" x="430" y="128" width="180" height="72"/>
+        <text class="t" x="442" y="152">Miles-driven model</text>
+        <text x="442" y="172">OLS with interactions</text>
+        <text x="442" y="190">+8% to match U.S.</text>
+
+        <rect class="box" x="655" y="10" width="224" height="190"/>
+        <text class="t" x="667" y="34">Run per household</text>
+        <text x="667" y="56">8 profiles × owner, renter</text>
+        <text x="667" y="80">Place inputs: the tract's</text>
+        <text x="667" y="98">Household inputs: the profile's</text>
+        <text x="667" y="116">Other tenure: as observed</text>
+        <text x="667" y="146">16 joint-model runs and</text>
+        <text x="667" y="164">8 miles runs per tract</text>
+
+        <rect class="box" x="430" y="262" width="180" height="118"/>
+        <text class="t" x="442" y="286">Price the travel</text>
+        <text x="442" y="306">cars × cost per car</text>
+        <text x="442" y="324">miles × cost per mile</text>
+        <text x="442" y="342">transit share → trips</text>
+        <text x="442" y="360">trips × cost per trip</text>
+
+        <rect class="box out" x="655" y="262" width="224" height="118"/>
+        <text class="t" x="667" y="286">Per tract and household</text>
+        <text x="667" y="306">H = predicted housing cost</text>
+        <text x="667" y="324">T = priced travel</text>
+        <text x="667" y="342">owner, renter blended</text>
+        <text x="667" y="360">by renter share; ÷ income</text>
+
+        <path class="ln" d="M171,27 C195,27 190,40 213,40" marker-end="url(#ar)"/>
+        <path class="ln" d="M171,69 H213" marker-end="url(#ar)"/>
+        <path class="ln" d="M171,111 C195,111 190,98 213,98" marker-end="url(#ar)"/>
+        <path class="ln" d="M385,50 C408,50 405,58 428,58" marker-end="url(#ar)"/>
+        <path class="ln" d="M385,110 C410,110 400,150 428,150" marker-end="url(#ar)"/>
+        <path class="ln" d="M171,167 C300,167 300,178 428,178" marker-end="url(#ar)"/>
+        <path class="ln" d="M610,60 H653" marker-end="url(#ar)"/>
+        <path class="ln" d="M610,164 H653" marker-end="url(#ar)"/>
+        <path class="ln" d="M700,200 V230 H520 V260" marker-end="url(#ar)"/>
+        <text x="528" y="223">cars, miles, transit share</text>
+        <path class="ln" d="M840,200 V260" marker-end="url(#ar)"/>
+        <text x="832" y="236" text-anchor="end">housing cost</text>
+        <path class="ln" d="M171,279 C300,279 300,286 428,286" marker-end="url(#ar)"/>
+        <path class="ln" d="M171,321 H428" marker-end="url(#ar)"/>
+        <path class="ln" d="M171,363 C300,363 300,356 428,356" marker-end="url(#ar)"/>
+        <path class="ln" d="M610,321 H653" marker-end="url(#ar)"/>
+        <text class="m" x="626" y="314">T</text>
+      </svg>
+      <figcaption>Housing cost is itself a model prediction, not the tract's observed rent; it comes out of the same joint model as cars and transit use. Only travel needs pricing.</figcaption>
+    </figure>
+
+    <h3>Inside the joint model: six outcomes that move together</h3>
+    <p>The structural equation model (SEM) predicts three things for owners and three for renters. Each outcome also appears as an input to others, so all six are solved at once. Arrows show those links; thicker means stronger.</p>
+    <figure class="fig">
+      <svg viewBox="0 0 880 450" role="img" aria-label="Path diagram. Owner and renter housing costs, cars per household and transit commute shares, with coefficients: renter housing from owner housing +0.309, owner housing from renter housing +0.092; renter cars from owner cars +0.188, owner cars from renter cars +0.150; renter transit from owner transit +0.434, owner transit from renter transit +0.246; owner cars from owner housing +0.048, renter cars from renter housing +0.144; owner transit from owner cars −0.305, renter transit from renter cars −0.274; owner transit from owner housing +0.085, renter transit from renter housing −0.009.">
+        <defs><marker id="ar2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
+        <text class="t" x="230" y="36" text-anchor="middle">Owners</text>
+        <text class="t" x="650" y="36" text-anchor="middle">Renters</text>
+
+        <rect class="k-house" x="120" y="60" width="220" height="64"/>
+        <text class="t" x="230" y="88" text-anchor="middle">Housing cost</text><text x="230" y="108" text-anchor="middle">R² 78.5%</text>
+        <rect class="k-house" x="540" y="60" width="220" height="64"/>
+        <text class="t" x="650" y="88" text-anchor="middle">Housing cost</text><text x="650" y="108" text-anchor="middle">R² 75.6%</text>
+        <rect class="k-own" x="120" y="200" width="220" height="64"/>
+        <text class="t" x="230" y="228" text-anchor="middle">Cars per household</text><text x="230" y="248" text-anchor="middle">R² 72.4%</text>
+        <rect class="k-own" x="540" y="200" width="220" height="64"/>
+        <text class="t" x="650" y="228" text-anchor="middle">Cars per household</text><text x="650" y="248" text-anchor="middle">R² 71.3%</text>
+        <rect class="k-transit" x="120" y="340" width="220" height="64"/>
+        <text class="t" x="230" y="368" text-anchor="middle">Transit commute share</text><text x="230" y="388" text-anchor="middle">R² 73.4%</text>
+        <rect class="k-transit" x="540" y="340" width="220" height="64"/>
+        <text class="t" x="650" y="368" text-anchor="middle">Transit commute share</text><text x="650" y="388" text-anchor="middle">R² 77.9%</text>
+
+        <path class="ln" stroke-width="3.5" d="M342,82 H536" marker-end="url(#ar2)"/><text class="m" x="440" y="74" text-anchor="middle">+0.309</text>
+        <path class="ln" stroke-width="1.7" d="M538,104 H344" marker-end="url(#ar2)"/><text class="m" x="440" y="122" text-anchor="middle">+0.092</text>
+        <path class="ln" stroke-width="2.5" d="M342,222 H536" marker-end="url(#ar2)"/><text class="m" x="440" y="214" text-anchor="middle">+0.188</text>
+        <path class="ln" stroke-width="2.2" d="M538,244 H344" marker-end="url(#ar2)"/><text class="m" x="440" y="262" text-anchor="middle">+0.150</text>
+        <path class="ln" stroke-width="4.5" d="M342,362 H536" marker-end="url(#ar2)"/><text class="m" x="440" y="354" text-anchor="middle">+0.434</text>
+        <path class="ln" stroke-width="3" d="M538,384 H344" marker-end="url(#ar2)"/><text class="m" x="440" y="402" text-anchor="middle">+0.246</text>
+
+        <path class="ln" stroke-width="1.4" d="M230,124 V196" marker-end="url(#ar2)"/><text class="m" x="240" y="165">+0.048</text>
+        <path class="ln" stroke-width="2.2" d="M650,124 V196" marker-end="url(#ar2)"/><text class="m" x="660" y="165">+0.144</text>
+        <path class="ln neg" stroke-width="3.4" d="M230,264 V336" marker-end="url(#ar2)"/><text class="m" x="240" y="305">−0.305</text>
+        <path class="ln neg" stroke-width="3.2" d="M650,264 V336" marker-end="url(#ar2)"/><text class="m" x="660" y="305">−0.274</text>
+        <path class="ln" stroke-width="1.7" d="M120,92 C50,92 50,372 116,372" marker-end="url(#ar2)"/><text class="m" x="62" y="236" text-anchor="end">+0.085</text>
+        <path class="ln neg" stroke-width="1.1" d="M760,92 C830,92 830,372 764,372" marker-end="url(#ar2)"/><text class="m" x="818" y="236">−0.009</text>
+
+        <text x="440" y="440" text-anchor="middle">Each box also takes 8 to 15 of the 18 inputs in the table below. Dashed = negative.</text>
+      </svg>
+      <figcaption>Coefficients are in standard deviations: if owners' housing cost is one SD higher, renters' predicted housing cost rises 0.309 SD, all else equal. The model has no transit-service input, so the owner–renter transit links stand in for it (LAI Table 3). Fit: RMSEA 0.062, CFI 0.973, SRMR 0.013.</figcaption>
+    </figure>
+
+    <h3>Every input, every equation</h3>
+    <p>Each column is one equation; blank cells are inputs that equation leaves out. Inputs marked "own tenure" use the owner value in owner equations and the renter value in renter equations.</p>
+    <div class="table-scroll"><table class="coef">
+      <thead>
+        <tr><th rowspan="2">Input</th><th rowspan="2">Transform</th><th colspan="2" class="k-own">Cars</th><th colspan="2" class="k-house">Housing cost</th><th colspan="2" class="k-transit">Transit share</th></tr>
+        <tr><th class="r">Owner</th><th class="r">Renter</th><th class="r">Owner</th><th class="r">Renter</th><th class="r">Owner</th><th class="r">Renter</th></tr>
+      </thead>
+      <tbody>
+        <tr class="group"><td colspan="8">Household: swapped for each profile</td></tr>
+        <tr><th>Income ÷ area median (own tenure)</th><td class="tf">ln x</td><td class="v" style="--v:0.25">+0.151</td><td class="v" style="--v:0.29">+0.177</td><td class="v" style="--v:0.94">+0.561</td><td class="v" style="--v:0.62">+0.375</td><td class="v"></td><td class="v"></td></tr>
+        <tr><th>Household size (own tenure)</th><td class="tf">x</td><td class="v" style="--v:0.21">+0.128</td><td class="v" style="--v:0.11">+0.064</td><td class="v" style="--v:0.36">+0.216</td><td class="v" style="--v:0.26">+0.153</td><td class="v" style="--v:0.18">+0.109</td><td class="v" style="--v:0.12">+0.075</td></tr>
+        <tr><th>Commuters per household (own tenure)</th><td class="tf">x</td><td class="v" style="--v:0.43">+0.258</td><td class="v" style="--v:0.54">+0.326</td><td class="v neg" style="--v:0.35">−0.208</td><td class="v neg" style="--v:0.09">−0.055</td><td class="v" style="--v:0.11">+0.067</td><td class="v" style="--v:0.08">+0.051</td></tr>
+        <tr class="group"><td colspan="8">Region</td></tr>
+        <tr><th>Area median income</th><td class="tf">ln x</td><td class="v" style="--v:0.15">+0.089</td><td class="v"></td><td class="v" style="--v:0.9">+0.539</td><td class="v" style="--v:0.54">+0.326</td><td class="v" style="--v:0.11">+0.067</td><td class="v" style="--v:0.14">+0.086</td></tr>
+        <tr class="group"><td colspan="8">Place: the tract's own values</td></tr>
+        <tr><th>Households per acre</th><td class="tf">x</td><td class="v neg" style="--v:0.21">−0.127</td><td class="v neg" style="--v:0.14">−0.086</td><td class="v"></td><td class="v"></td><td class="v" style="--v:0.43">+0.255</td><td class="v" style="--v:0.17">+0.101</td></tr>
+        <tr><th>Block density</th><td class="tf">√x</td><td class="v neg" style="--v:0.32">−0.190</td><td class="v neg" style="--v:0.16">−0.097</td><td class="v"></td><td class="v"></td><td class="v"></td><td class="v"></td></tr>
+        <tr><th>Job access index</th><td class="tf">√x</td><td class="v neg" style="--v:0.2">−0.119</td><td class="v neg" style="--v:0.26">−0.153</td><td class="v" style="--v:0.32">+0.189</td><td class="v neg" style="--v:0.16">−0.094</td><td class="v" style="--v:0.59">+0.356</td><td class="v" style="--v:0.51">+0.306</td></tr>
+        <tr><th>Retail job access index</th><td class="tf">ln x</td><td class="v neg" style="--v:0.32">−0.190</td><td class="v neg" style="--v:0.14">−0.081</td><td class="v"></td><td class="v" style="--v:0.54">+0.321</td><td class="v neg" style="--v:0.39">−0.234</td><td class="v neg" style="--v:0.24">−0.146</td></tr>
+        <tr><th>Local job density</th><td class="tf">√x</td><td class="v"></td><td class="v" style="--v:0.09">+0.055</td><td class="v"></td><td class="v"></td><td class="v neg" style="--v:0.22">−0.132</td><td class="v neg" style="--v:0.16">−0.096</td></tr>
+        <tr><th>Local retail job density</th><td class="tf">ln(1+x)</td><td class="v"></td><td class="v"></td><td class="v"></td><td class="v"></td><td class="v" style="--v:0.1">+0.057</td><td class="v"></td></tr>
+        <tr><th>Median commute distance</th><td class="tf">ln x</td><td class="v" style="--v:0.1">+0.058</td><td class="v"></td><td class="v" style="--v:0.11">+0.064</td><td class="v"></td><td class="v" style="--v:0.08">+0.049</td><td class="v neg" style="--v:0.07">−0.045</td></tr>
+        <tr><th>Share of units rented</th><td class="tf">x</td><td class="v" style="--v:0.29">+0.175</td><td class="v"></td><td class="v neg" style="--v:0.1">−0.061</td><td class="v"></td><td class="v neg" style="--v:0.18">−0.107</td><td class="v"></td></tr>
+        <tr><th>Share single-family detached</th><td class="tf">√x</td><td class="v" style="--v:0.44">+0.262</td><td class="v" style="--v:0.17">+0.103</td><td class="v neg" style="--v:0.18">−0.108</td><td class="v"></td><td class="v neg" style="--v:0.14">−0.083</td><td class="v neg" style="--v:0.14">−0.086</td></tr>
+        <tr><th>Median rooms per unit (own tenure)</th><td class="tf">x</td><td class="v" style="--v:0.1">+0.061</td><td class="v" style="--v:0.19">+0.115</td><td class="v"></td><td class="v" style="--v:0.18">+0.107</td><td class="v" style="--v:0.07">+0.044</td><td class="v" style="--v:0.12">+0.073</td></tr>
+        <tr class="group"><td colspan="8">Other outcomes, solved jointly</td></tr>
+        <tr><th>Owner cars per household</th><td class="tf">x</td><td class="v self">outcome</td><td class="v" style="--v:0.31">+0.188</td><td class="v"></td><td class="v"></td><td class="v neg" style="--v:0.51">−0.305</td><td class="v"></td></tr>
+        <tr><th>Renter cars per household</th><td class="tf">x</td><td class="v" style="--v:0.25">+0.150</td><td class="v self">outcome</td><td class="v"></td><td class="v"></td><td class="v"></td><td class="v neg" style="--v:0.46">−0.274</td></tr>
+        <tr><th>Owner housing cost</th><td class="tf">ln x</td><td class="v" style="--v:0.08">+0.048</td><td class="v"></td><td class="v self">outcome</td><td class="v" style="--v:0.52">+0.309</td><td class="v" style="--v:0.14">+0.085</td><td class="v"></td></tr>
+        <tr><th>Renter housing cost</th><td class="tf">ln x</td><td class="v"></td><td class="v" style="--v:0.24">+0.144</td><td class="v" style="--v:0.15">+0.092</td><td class="v self">outcome</td><td class="v"></td><td class="v neg" style="--v:0.01">−0.009</td></tr>
+        <tr><th>Owner transit commute share</th><td class="tf">x</td><td class="v"></td><td class="v"></td><td class="v"></td><td class="v"></td><td class="v self">outcome</td><td class="v" style="--v:0.72">+0.434</td></tr>
+        <tr><th>Renter transit commute share</th><td class="tf">x</td><td class="v"></td><td class="v"></td><td class="v"></td><td class="v"></td><td class="v" style="--v:0.41">+0.246</td><td class="v self">outcome</td></tr>
+      </tbody>
+      <caption>LAI Tables 5 and 6. Green: raises the outcome; brown: lowers it. Shading scales with size. Income share and area income dominate housing cost; commuters, single-family homes and job access dominate cars and transit.</caption>
+    </table></div>
+    <p>The arithmetic, per tract and household:</p>
+<div class="formula">z = (f(x) − mean) ÷ SD           f is ln, √ or none; mean and SD are national (LAI Table 6)
+z_outcome = Σ β × z_input        β from the table; no intercept, since everything is centered
+housing = exp(mean + SD × z)     renters: mean 6.816, SD 0.340 → a z of 0 is $913 a month
+
+<span class="c">Cars and transit share undo the z-score the same way, without the exp.
+Income ÷ area median for a profile is its share of the median: 1.0 for the median-income family, 0.5 for the working individual.</span></div>
+
+    <h3>Miles driven: a separate model</h3>
+    <p>Driving is fitted outside the joint model because only Illinois has odometer data: 900,000+ vehicles around Chicago and St. Louis, read in 2013 and 2015 and matched by VIN. A national check against the National Household Travel Survey found the model 8% low, so every prediction is scaled up 8%.</p>
+<div class="formula">miles = (12,373 + Σ β × input_i × input_j) × 1.08
+
+<span class="c">23 terms: squares and pairwise products of the same transformed inputs (LAI Table 10).
+Largest by fit: commuters × single-family share (−584), block density × rooms (−1,811), median commute distance (−4,756).
+Run once per profile, not per tenure, with the profile's income share, size and commuters.</span></div>
+
     <h3>Holding the household constant</h3>
     <p>LAI runs the fitted models with each tract's neighborhood but swaps in one of eight fixed households (<a href="#profiles">section 6</a>). Each output is what that household would be predicted to spend there, which isolates the effect of place.</p>
+    <figure class="fig">
+      <svg viewBox="0 0 880 300" role="img" aria-label="For each run, place inputs keep the tract's own values, household inputs (income share, size, commuters) come from one of eight profiles as owner or renter, and the other tenure's values stay as observed. Both models then predict housing cost, cars, transit share and miles for that household.">
+        <defs><marker id="ar3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
+        <rect class="src" x="1" y="30" width="250" height="230"/>
+        <text class="t" x="15" y="56">Place: the tract's values</text>
+        <text x="15" y="84">Households per acre</text>
+        <text x="15" y="104">Block density</text>
+        <text x="15" y="124">Job and retail job access</text>
+        <text x="15" y="144">Local job and retail density</text>
+        <text x="15" y="164">Median commute distance</text>
+        <text x="15" y="184">Rental and single-family shares</text>
+        <text x="15" y="204">Median rooms per unit</text>
+        <text x="15" y="224">Area median income (region)</text>
+        <text class="m" x="15" y="248">kept on every run</text>
+
+        <rect class="box swap" x="290" y="30" width="250" height="130"/>
+        <text class="t" x="304" y="56">Household: swapped in</text>
+        <text x="304" y="80">Income ÷ area median</text>
+        <text x="304" y="100">Household size</text>
+        <text x="304" y="120">Commuters</text>
+        <text class="m" x="304" y="146">1 of 8 profiles × owner, renter</text>
+
+        <rect class="src" x="290" y="180" width="250" height="80"/>
+        <text class="t" x="304" y="206">Other tenure: as observed</text>
+        <text x="304" y="226">Running owners? Renters' values</text>
+        <text x="304" y="244">stay at the tract's real data.</text>
+
+        <rect class="box" x="590" y="80" width="120" height="130"/>
+        <text class="t" x="650" y="140" text-anchor="middle">Joint model</text>
+        <text class="t" x="650" y="160" text-anchor="middle">+ miles model</text>
+
+        <rect class="k-house" x="750" y="40" width="129" height="40"/><text x="762" y="65">housing cost</text>
+        <rect class="k-own" x="750" y="90" width="129" height="40"/><text x="762" y="115">cars</text>
+        <rect class="k-drive" x="750" y="140" width="129" height="40"/><text x="762" y="165">miles driven</text>
+        <rect class="k-transit" x="750" y="190" width="129" height="40"/><text x="762" y="215">transit share</text>
+
+        <path class="ln" d="M540,95 C565,95 565,110 588,110" marker-end="url(#ar3)"/>
+        <path class="ln" d="M540,220 C565,220 565,190 588,190" marker-end="url(#ar3)"/>
+        <path class="ln" d="M126,260 V285 H650 V212" marker-end="url(#ar3)"/>
+        <path class="ln" d="M710,145 H730 M730,60 V210 M730,60 H748 M730,110 H748 M730,160 H748 M730,210 H748"/>
+      </svg>
+      <figcaption>So the map's differences between tracts come only from place: the same household, moved from tract to tract. Real residents' incomes and sizes enter only through the "other tenure" values and through training.</figcaption>
+    </figure>
+
     <h3>From travel to dollars</h3>
 <div class="formula">T = cars × cost per car + miles × cost per mile + transit trips × cost per trip
 
 <span class="c">cost per car   depreciation + finance + fixed ownership     CES, by income group
 cost per mile  gas price ÷ 21.6 mpg × (1 + upkeep ratio)    EIA price, CES ratio
 cost per trip  agency revenue ÷ trips in urbanized area     NTD 2014</span></div>
-    <p>Car costs come in five income groups (under $20k, $20–40k, $40–60k, $60–100k, $100k and up, in 2010 dollars), inflated to 2016 by a factor of 1.0576514. Transit cost is shared out by each tract's share of transit commuters.</p>
+    <p>Car costs come in five income groups (under $20k, $20–40k, $40–60k, $60–100k, $100k and up, in 2010 dollars), inflated to 2016 by a factor of 1.0576514. Transit trips and cost are shared out by each tract's predicted share of transit commuters, so that all households in an urbanized area together pay its agencies' fare revenue.</p>
     <h3>Owners and renters combined</h3>
     <p>LAI publishes owner and renter outputs and a combined value. The map uses the combined fields (<code>model_h_cost</code>, <code>model_autos_per_hh</code> and so on). LAI's documentation does not define the combination, but the data do: combined housing equals renter share (<code>pct_renters</code>) × renter value + owner share × owner value, within $1 in every tract for every household.</p>
   </div>
@@ -208,13 +414,17 @@ H+T (%) = (H + T) ÷ income × 100</div>
     </ul>
 
     <h3 id="y2026">Estimated 2026 dollars</h3>
-    <p>The <b>Dollars</b> switch in the menu restates every dollar figure, including incomes, from LAI's 2016 dollars to estimated 2026 dollars. Each part of H and T gets its own factor, taken from the published series that best matches it. Cars, miles driven, transit trips and where households live stay as LAI modeled them for 2012–16. The result answers "what would LAI's 2012–16 households pay at 2026 prices and incomes", not "what do households spend in 2026".</p>
+    <p>The <b>Dollars</b> switch in the menu restates every dollar figure, including incomes, from LAI's 2016 dollars to estimated 2026 dollars, in two views that differ only in housing. Each part of H and T gets its own factor, taken from the published series that best matches it. Cars, miles driven, transit trips and where households live stay as LAI modeled them for 2012–16.</p>
+    <ul>
+      <li><b>2026, residents</b> answers "what would LAI's households pay at 2026 prices and incomes if they already live there": rents and owner costs of current tenants and owners, growing at each tract's own rate.</li>
+      <li><b>2026, moving in</b> answers "what would they pay to move there now": today's asking rents and the cost of buying today's typical home at today's mortgage rates.</li>
+    </ul>
     <div class="table-scroll"><table>
       <thead><tr><th>Part</th><th class="r">Factor</th><th>From → to</th><th>Source</th></tr></thead>
       <tbody>
         <tr><th>Income: households and tract medians</th><td class="r num">× 1.569</td><td>$77,809 → $118,759, then × 1.028</td><td>ACS B19013, Boston metro median household income: 2012–16 5-year (LAI's own 100% figure) → 2025 1-year. Then Boston CPI-U, Jan–Sep 2026 over Jan–Sep 2025.</td></tr>
         <tr><th>Housing, renter part</th><td class="r num">× 1.807</td><td>$1,274 → $2,221, then × 1.036</td><td>ACS B25064, metro median gross rent, same years. Then Boston CPI rent of primary residence, Jan–Oct.</td></tr>
-        <tr><th>Housing, owner part</th><td class="r num">× 1.399</td><td>$1,851 → $2,518, then × 1.028</td><td>ACS B25088, metro median selected monthly owner costs, same years. Then Boston CPI-U.</td></tr>
+        <tr><th>Housing, owner part</th><td class="r num">× 1.451</td><td>$2,256 → $3,184, then × 1.028</td><td>ACS B25088, metro median selected monthly owner costs for homes with a mortgage, LAI's owner input (<code>median_smoc_mortgage</code>), same years. Then Boston CPI-U.</td></tr>
         <tr><th>Per car: depreciation</th><td class="r num">× 1.243</td><td>2016 → 2026, Jan–Oct</td><td>CPI new and used motor vehicles, U.S.</td></tr>
         <tr><th>Per car: finance charges</th><td class="r num">× 2.223</td><td>4.14% → 7.40% loan rate</td><td>Federal Reserve G.19, 60-month new-car loans at commercial banks, times the depreciation factor (interest scales with rate and loan size).</td></tr>
         <tr><th>Per car: fixed ownership</th><td class="r num">× 1.795</td><td>2016 → 2026, Jan–Oct</td><td>CPI motor vehicle insurance, U.S.</td></tr>
@@ -224,7 +434,7 @@ H+T (%) = (H + T) ÷ income × 100</div>
       </tbody>
       <caption>CPI comparisons use the same months in both years. ACS figures are for the whole Boston–Cambridge–Newton metro, New Hampshire included, the same area as LAI's median income.</caption>
     </table></div>
-<div class="formula">H 2026        = renter share × renter H × 1.807 + (H − renter share × renter H) × 1.399
+<div class="formula">H 2026        = renter share × renter H × 1.807 × k_rent + (H − renter share × renter H) × 1.451 × k_own
 per car 2026  = per car × (depreciation × 1.243 + finance × 2.223 + fixed × 1.795) ÷ their sum
 per mile 2026 = $3.817 ÷ 21.6 mpg + (per mile − $3.745 ÷ 21.6 mpg) × 1.716
 
@@ -239,27 +449,52 @@ car-cost group                 still chosen on LAI-dollar income: 2026 income ÷
         <tr><td>4</td><td class="r">$4,088</td><td class="r">$5,773</td><td class="r">$0.229</td><td class="r">$0.273</td></tr>
         <tr><td>5</td><td class="r">$4,618</td><td class="r">$6,469</td><td class="r">$0.239</td><td class="r">$0.289</td></tr>
       </tbody>
-      <caption>Median transit cost per trip, by household: $0.85 to $0.93 in 2026. The housing factor ranges from 1.40 in all-owner tracts to 1.78 in mostly-renter tracts (median 1.53).</caption>
+      <caption>Median transit cost per trip, by household: $0.85 to $0.93 in 2026.</caption>
     </table>
+    <h3>2026, residents: each tract's own growth</h3>
+    <p>The two housing factors above are metro-wide. The residents view adjusts them per tract by how much faster or slower the tract grew than the metro, from LAI's own 2012–16 tract inputs (<code>median_gross_rent</code>, <code>median_smoc_mortgage</code>) to the ACS 2020–24 5-year medians (B25064, B25088 with a mortgage).</p>
+<div class="formula">k_rent = (tract gross rent 2020–24 ÷ tract gross rent 2012–16) ÷ (metro: $2,023 ÷ $1,274 = 1.588)
+k_own  = (tract owner costs 2020–24 ÷ tract owner costs 2012–16) ÷ (metro: $2,977 ÷ $2,256 = 1.320)
+
+<span class="c">ACS 2020–24 uses 2020 tracts; each 2010 tract takes the mean of the 2020 tracts overlapping it,
+weighted by shared land area × housing units. Clipped to the 5th–95th percentile: 0.69–1.38 for rent, 0.81–1.25 for owners.
+Tracts with a suppressed median (60 for rent, 21 for owners) keep the metro factor, k = 1.</span></div>
+    <h3>2026, moving in: market housing costs</h3>
+    <p>LAI's housing costs are what current residents pay. That includes long-time tenants and owners with mortgages taken out years ago, which is not what a household moving in faces. This view replaces the two housing factors with market ones, per tract. Income and T are as in the residents view.</p>
+<div class="formula">renter H 2026 = renter H × (asking rent 2026 + utilities) ÷ tract gross rent 2012–16
+owner H 2026  = owner H × buying cost 2026 ÷ buying cost 2015
+buying cost   = 30-year payment on 80% of the typical home value + non-mortgage owner costs
+
+<span class="c">asking rent    Zillow Observed Rent Index (ZORI), zip, Jan–Oct 2026 average
+utilities      ACS 2020–24 median gross minus median contract rent, tract, × Boston CPI-U to 2026
+home value     Zillow Home Value Index (ZHVI), middle tier, zip, 2015 and Jan–Oct 2026 averages
+mortgage rate  Freddie Mac 30-year fixed, 3.85% (2015 average) and 6.57% (2026 to date)
+other costs    ACS 2020–24 median monthly costs for owners without a mortgage (taxes, insurance, utilities,
+               fees), tract, moved to 2015 and 2026 by Boston CPI-U</span></div>
+    <p>Rent uses levels because ZORI's history is short: only 19 of the metro's 151 covered zips start by 2015. Owners use growth from 2015 because 2012–16 mortgage rates were low throughout, so buyers then paid about what LAI's owners paid. Zips map to tracts by shared land area. Median factors: 2.30 for rent (asking rent 2026 over 2012–16 gross rent; clipped to 1.61–3.97) and 2.13 for owners. 110 tracts have no ZORI zip and 47 no home value; they take the median.</p>
     <h3>What the conversion changes</h3>
     <div class="table-scroll"><table>
-      <thead><tr><th>Household</th><th class="r">Income, 2026</th><th class="r">H</th><th class="r">T</th><th class="r">H+T</th><th class="r">Tracts at 45%+</th></tr></thead>
+      <thead><tr><th>Household</th><th class="r">Income, 2026</th><th class="r">H: LAI → residents → moving in</th><th class="r">T: LAI → 2026</th><th class="r">H+T: LAI → residents → moving in</th><th class="r">Tracts at 45%+</th></tr></thead>
       <tbody class="num">
-        <tr><th>Median-income family</th><td class="r">$122,082</td><td class="r">26.7 → 26.0%</td><td class="r">18.9 → 15.8%</td><td class="r">45.8 → 42.2%</td><td class="r">58 → 2%</td></tr>
-        <tr><th>Very low-income individual</th><td class="r">$18,640</td><td class="r">54.1 → 55.1%</td><td class="r">50.3 → 42.1%</td><td class="r">104.1 → 96.8%</td><td class="r">100 → 100%</td></tr>
-        <tr><th>Working individual</th><td class="r">$61,042</td><td class="r">30.2 → 30.1%</td><td class="r">21.3 → 17.9%</td><td class="r">51.7 → 48.0%</td><td class="r">91 → 92%</td></tr>
-        <tr><th>Single professional</th><td class="r">$164,811</td><td class="r">19.4 → 18.7%</td><td class="r">9.5 → 8.1%</td><td class="r">29.0 → 27.0%</td><td class="r">0 → 0%</td></tr>
-        <tr><th>Retired couple</th><td class="r">$97,666</td><td class="r">34.3 → 32.8%</td><td class="r">11.5 → 9.8%</td><td class="r">46.0 → 43.0%</td><td class="r">57 → 20%</td></tr>
-        <tr><th>Single-parent family</th><td class="r">$61,042</td><td class="r">39.0 → 38.3%</td><td class="r">24.8 → 20.8%</td><td class="r">64.3 → 59.5%</td><td class="r">100 → 100%</td></tr>
-        <tr><th>Moderate-income family</th><td class="r">$97,666</td><td class="r">31.7 → 30.6%</td><td class="r">17.0 → 14.3%</td><td class="r">49.0 → 45.4%</td><td class="r">79 → 59%</td></tr>
-        <tr><th>Dual-professional family</th><td class="r">$183,124</td><td class="r">22.4 → 21.5%</td><td class="r">14.1 → 11.9%</td><td class="r">36.7 → 33.8%</td><td class="r">0 → 0%</td></tr>
+        <tr><th>Median-income family</th><td class="r">$122,082</td><td class="r">26.7 → 26.6 → 37.3%</td><td class="r">18.9 → 15.8%</td><td class="r">45.8 → 42.5 → 53.8%</td><td class="r">58 → 20 → 96%</td></tr>
+        <tr><th>Very low-income individual</th><td class="r">$18,640</td><td class="r">54.1 → 54.7 → 74.9%</td><td class="r">50.3 → 42.1%</td><td class="r">104.1 → 98.1 → 119.9%</td><td class="r">100 → 100 → 100%</td></tr>
+        <tr><th>Working individual</th><td class="r">$61,042</td><td class="r">30.2 → 30.6 → 42.2%</td><td class="r">21.3 → 17.9%</td><td class="r">51.7 → 48.6 → 61.2%</td><td class="r">91 → 85 → 99%</td></tr>
+        <tr><th>Single professional</th><td class="r">$164,811</td><td class="r">19.4 → 19.1 → 27.0%</td><td class="r">9.5 → 8.1%</td><td class="r">29.0 → 27.3 → 35.5%</td><td class="r">0 → 0 → 2%</td></tr>
+        <tr><th>Retired couple</th><td class="r">$97,666</td><td class="r">34.3 → 33.5 → 47.7%</td><td class="r">11.5 → 9.8%</td><td class="r">46.0 → 43.5 → 58.2%</td><td class="r">57 → 35 → 98%</td></tr>
+        <tr><th>Single-parent family</th><td class="r">$61,042</td><td class="r">39.0 → 39.1 → 54.5%</td><td class="r">24.8 → 20.8%</td><td class="r">64.3 → 60.1 → 76.6%</td><td class="r">100 → 99 → 100%</td></tr>
+        <tr><th>Moderate-income family</th><td class="r">$97,666</td><td class="r">31.7 → 31.4 → 44.2%</td><td class="r">17.0 → 14.3%</td><td class="r">49.0 → 45.9 → 59.3%</td><td class="r">79 → 62 → 98%</td></tr>
+        <tr><th>Dual-professional family</th><td class="r">$183,124</td><td class="r">22.4 → 22.0 → 31.2%</td><td class="r">14.1 → 11.9%</td><td class="r">36.7 → 34.1 → 43.7%</td><td class="r">0 → 0 → 33%</td></tr>
       </tbody>
-      <caption>Medians across tracts, unweighted, LAI dollars → estimated 2026 dollars. Metro incomes rose 57%, faster than car costs (about 40%), per-mile costs (about 20%) and fares (7%), so T's share of income falls for every household. Renter housing rose 81%, faster than income, so H's share rises in mostly-renter tracts and falls in mostly-owner ones. The large drop in tracts at 45% or more for the median-income family is mostly because its 2016 median sat just above the line.</caption>
+      <caption>Medians across tracts, unweighted. Metro incomes rose 57%, faster than car costs (about 40%), per-mile costs (about 20%) and fares (7%), so T's share of income falls for every household. For residents, housing kept pace with income, so their H+T share fell slightly. For a household moving in, housing rose far faster than income, so H+T rises by 8 to 16 points.</caption>
     </table></div>
+    <h3>Why the outer suburbs get lighter on the Housing map</h3>
+    <p>Most outer tracts are 80% or more owner-occupied, and owner costs for current owners grew more slowly than income. So in the residents view, the median-income family's housing share falls by 1.9 points on average in the 255 tracts with under 20% renters and rises 2.7 points in the 194 tracts with 60% or more. The map exaggerates this: its seven color classes are equal-count and span only about 25% to 30%, so a 1–2 point move shifts a tract one or two classes. In the moving-in view, the same tracts rise 9.9 and 16.0 points: the suburbs are cheaper for people who already own there, not for newcomers.</p>
+    <p><b>Checked against town-level data.</b> ACS 5-year medians for the 139 towns in the five counties, 2012–16 to 2020–24, show the same split. Blending each town's own rent and with-mortgage owner-cost growth by its renter share, housing costs rose 30% in the most owner-heavy quarter of towns and 45% in the most renter-heavy quarter. Single metro-wide factors applied the same way predict 34% and 43%, and miss individual towns by 7 points on average: Revere rose 52% where 43% was predicted, and Newton 23% where 37% was predicted. That is why the residents view uses each tract's own growth.</p>
     <h3>Limits of the conversion</h3>
     <ul>
       <li><b>Behavior is frozen.</b> Car ownership, driving, transit use and where each household type lives are LAI's 2012–16 predictions. Post-2020 changes such as remote work and lower transit ridership are not in the numbers.</li>
-      <li><b>One factor per cost, region-wide.</b> Only tenure varies by tract. Neighborhoods where rents rose faster than the metro median, which is where displacement pressure is highest, are understated.</li>
+      <li><b>Tract medians are noisy.</b> Tract ACS medians carry wide margins of error, and a ratio of two of them more so. The residents view clips its tract adjustments to the 5th–95th percentile, but single tracts can still be off. Read patterns, not tracts.</li>
+      <li><b>The moving-in view mixes sources.</b> Zillow's indexes cover zips, not tracts, and describe listings and typical homes of every size, not LAI's household types. The buying cost assumes 20% down and no mortgage insurance, so buyers with smaller down payments pay more. Asking rents are compared with what LAI's 2012–16 tenants paid, not with 2012–16 asking rents.</li>
       <li><b>Medians are not unit prices.</b> ACS medians move with the mix of homes and households as well as with prices. The ACS ratios run from LAI's 2012–16 average to a single 2025 year, which is what the conversion needs, because LAI's numbers are that average.</li>
       <li><b>2026 is partly projected.</b> ACS stops at 2025, so income and housing are carried into 2026 by Boston CPI, which assumes no real income growth in 2026. NTD stops at 2025, so fares are 2025's. The 2015 NTD year stands in for LAI's 2014, the first year of the published series.</li>
       <li><b>National car indexes, fixed fuel economy.</b> Vehicle prices, insurance and repair use U.S. CPI, not Massachusetts. Fuel economy stays at LAI's 21.6 mpg; the fleet has become more efficient since 2014, so 2026 fuel cost is somewhat overstated.</li>
@@ -287,14 +522,33 @@ car-cost group                 still chosen on LAI-dollar income: 2026 income ÷
   </div>
 </section>
 
+<section class="sec" id="findings">
+  <header><span class="no">7</span><h2>Findings</h2><p>What the two 2026 views show. Numbers are medians across tracts for the median-income family unless noted; full table in <a href="#y2026">section 5</a>.</p></header>
+  <div class="body">
+    <h3>Current residents: suburbs gained, the core lost</h3>
+    <p>In the residents view, housing's share of income falls 1.9 points in owner-heavy tracts and rises 2.7 points in renter-heavy ones. Renter costs rose 81% and owner costs 45%, against 57% income growth, and the town-level ACS data show the same split. Suburban owners, many with mortgages from years of low rates, gained ground on their incomes; core renters lost it. This describes people who stayed put, not whether a household could move in.</p>
+    <h3>Moving in: every tract got harder</h3>
+    <p>At 2026 asking rents and the cost of buying the area's typical home at 2026 mortgage rates, housing's share rises everywhere: 9.9 points in owner-heavy tracts and 16.0 in renter-heavy ones. H+T goes from 45.8% to 53.8%, and 96% of tracts are at 45% or more. The typical home costs 2.13 times as much a month to buy as in 2015, from both prices and a mortgage rate that rose from 3.85% to 6.57%. Even the dual-professional family, at 150% of the metro median, is over 45% in a third of tracts.</p>
+    <p><b>The gap between the two views is the policy story.</b> The suburbs look cheaper only for people who already own there.</p>
+    <h3>Transportation's share fell, on paper</h3>
+    <p>In both views T's share of income falls for every household, from 18.9% to 15.8% for the median-income family, because incomes grew 57% while car costs grew about 40%, per-mile costs about 20% and fares 7%. That is a price effect only. Car ownership, driving and transit use are still LAI's 2012–16 predictions, so remote work and lower post-2020 transit ridership are not in it, and their net effect on T is unknown: less commuting cuts driving, but riders leaving transit may own and drive more.</p>
+    <h3>What to cite</h3>
+    <ul>
+      <li><b>Cite medians, not counts of tracts over 45%, when the median sits near the line.</b> The median-income family's 2016 median sat just above it, so a 3-point move in the residents view drops its share of tracts at 45% or more from 58% to 20%. That is a threshold effect, not evidence that Boston became affordable. The moving-in counts are far from the line and less fragile.</li>
+      <li><b>For access questions, cite the moving-in view</b>: where could a household afford to move today. For burden on current residents, cite the residents view.</li>
+      <li><b>Read patterns, not single tracts.</b> Tract ACS medians are noisy, and the moving-in view rests on zip-level Zillow data, with 110 tracts filled from the median.</li>
+    </ul>
+  </div>
+</section>
+
 <section class="sec" id="limits">
-  <header><span class="no">7</span><h2>Limitations</h2></header>
+  <header><span class="no">8</span><h2>Limitations</h2></header>
   <div class="body">
     <ul>
       <li><b>Everything is modeled.</b> Neither H nor T is what a tract's residents actually spend.</li>
       <li><b>Miles driven come from Illinois</b> odometer data, applied nationwide with an 8% adjustment.</li>
       <li><b>Tenure is blended,</b> hiding differences between owners and renters in the same tract.</li>
-      <li><b>The data are old.</b> 2012–2016 costs predate recent Boston rent and price growth and MBTA fare changes. The 2026 switch updates prices and incomes only (<a href="#y2026">section 5</a>).</li>
+      <li><b>The data are old.</b> 2012–2016 costs predate recent Boston rent and price growth and MBTA fare changes. The 2026 views update prices, incomes and housing costs, not behavior (<a href="#y2026">section 5</a>).</li>
       <li><b>The sliders are bookkeeping, not prediction</b> (<a href="#browser">section 5</a>).</li>
       <li><b>Boundaries are simplified</b> to about 20 m: fine regionally, not for parcel questions.</li>
     </ul>
@@ -302,7 +556,7 @@ car-cost group                 still chosen on LAI-dollar income: 2026 income ÷
 </section>
 
 <section class="sec" id="refs">
-  <header><span class="no">8</span><h2>References</h2></header>
+  <header><span class="no">9</span><h2>References</h2></header>
   <div class="body">
     <ul class="refs">
       <li>U.S. HUD and DOT (2019). <a href="https://files.hudexchange.info/resources/documents/Location-Affordability-Index-Version-3-Data-and-Methodology.pdf"><em>Location Affordability Index Version 3: Data and Methodology.</em></a> <span class="quiet">Zotero: Housing Policy Paper collection.</span></li>

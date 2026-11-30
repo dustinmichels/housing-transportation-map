@@ -74,6 +74,7 @@ caption { caption-side: bottom; text-align: left; font-size: 13px; color: var(--
 
 /* ---- Pipeline: four steps between hairlines ---- */
 .steps { display: grid; grid-template-columns: repeat(4, 1fr); margin: 8px 0 0; padding: 0; list-style: none; counter-reset: s; border-top: 1px solid var(--hair); }
+.steps li { counter-increment: s; }
 .steps li + li { padding-left: 18px; }
 .steps li:last-child { border-right: 0; }
 .steps li::before { content: counter(s); display: block; font: 600 34px/1 var(--cond); color: var(--transit); margin-bottom: 10px; }
@@ -101,6 +102,32 @@ caption { caption-side: bottom; text-align: left; font-size: 13px; color: var(--
 .brackets { margin-top: 6px; font-size: 12.5px; color: var(--graphite); }
 .brackets span { height: 9px; border: 1px solid var(--graphite); border-top: 0; margin: 0 6px 22px; position: relative; }
 .brackets span b { position: absolute; top: 12px; left: 0; right: 0; text-align: center; font-weight: 400; white-space: nowrap; }
+
+/* ---- LAI model diagrams (inline SVG) and coefficient table ---- */
+.legend { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 14px 0 0; font-size: 13.5px; color: var(--graphite); }
+.legend span::before { content: ""; display: inline-block; width: 11px; height: 11px; margin-right: 6px; vertical-align: -1px; border: 1.5px solid var(--c); background: color-mix(in srgb, var(--c) 14%, var(--sheet)); }
+.k-house { --c: var(--house); } .k-own { --c: var(--own); } .k-drive { --c: var(--drive); } .k-transit { --c: var(--transit); }
+.fig { margin: 18px 0 8px; }
+.fig svg { display: block; width: 100%; height: auto; }
+.fig text { font: 12.5px var(--sans); fill: var(--graphite); }
+.fig .t { font: 600 14px var(--sans); fill: var(--ink); }
+.fig .m { font: 12px var(--mono); fill: var(--ink); }
+.fig rect { stroke-width: 1.5; }
+.fig rect[class^="k-"] { fill: color-mix(in srgb, var(--c) 14%, var(--sheet)); stroke: var(--c); }
+.fig .box { fill: var(--sheet); stroke: var(--ink); stroke-width: 1; }
+.fig .box.out { fill: var(--tint); }
+.fig .box.swap { stroke: var(--link); stroke-width: 2; stroke-dasharray: 6 4; }
+.fig .src { fill: var(--paper); stroke: var(--graphite); stroke-width: 1; }
+.fig .ln { stroke: var(--ink); fill: none; } /* no CSS stroke-width: it would override the per-arrow width attributes */
+.fig .neg { stroke-dasharray: 6 4; }
+.fig marker path { fill: var(--ink); }
+.coef th[colspan] { text-align: center; box-shadow: inset 0 3px var(--c); padding-top: 8px; }
+.coef td.tf { font: 12.5px var(--mono); color: var(--graphite); white-space: nowrap; }
+.coef td.v { font: 12.5px var(--mono); text-align: right; padding: 7px 8px; min-width: 5.5em; }
+.coef td.v[style] { background: color-mix(in srgb, var(--transit) calc(var(--v) * 55%), transparent); }
+.coef td.v.neg { background: color-mix(in srgb, var(--house) calc(var(--v) * 55%), transparent); }
+.coef td.self { color: var(--graphite); font-family: var(--sans); font-style: italic; text-align: center; background: var(--tint); }
+.coef tbody th { font-weight: 500; }
 .derive { display: grid; grid-template-columns: max-content 1fr; margin: 6px 0 0; font-size: 14px; border-top: 1px solid var(--hair); }
 .derive dt, .derive dd { margin: 0; padding: 7px 0; border-bottom: 1px solid var(--hair); }
 .derive dt { font-family: var(--mono); font-size: 13px; padding-right: 24px; }
