@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Data and methodology: Boston-area H+T explorer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Condensed:wght@500;600&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="./src/doc.css">
+</head>
+<body>
+<div class="page">
+
+<div class="top">
+  <a href="./"><i data-lucide="arrow-left"></i> Back to the map</a>
+  <span class="quiet">Boston-area housing + transportation explorer</span>
+</div>
+
+<header class="hero">
+  <div class="hero-text">
+    <h1>Where the map's numbers come from</h1>
+    <p class="lede">Every source behind the explorer, every step that turned it into the map, and how the method differs from the 2012 report <em>Losing Ground</em>.</p>
+    <dl class="glance">
+      <dt>Source</dt><dd><b>HUD/DOT Location Affordability Index, v3</b> (LAI)</dd>
+      <dt>Data years</dt><dd>2012–2016 American Community Survey, in 2016 dollars; switchable to <a href="#y2026">estimated 2026 dollars</a></dd>
+      <dt>Unit</dt><dd>904 census tracts, Massachusetts part of the Boston metro</dd>
+      <dt>Household</dt><dd>Eight standard profiles, not actual residents</dd>
+      <dt><em>Losing Ground</em></dt><dd>Same transportation logic, different data, households, tenure and car costs. <a href="#losing-ground">Not directly comparable.</a></dd>
+    </dl>
+  </div>
+  <figure>
+    <svg id="tracts" role="img" aria-label="Map of the 904 census tracts in the explorer, shaded by county: Middlesex 317, Suffolk 195, Essex 162, Norfolk 130, Plymouth 100." viewBox="0 0 720 760"></svg>
+    <figcaption>The study area: 904 tracts in five Massachusetts counties, with each county's tract count. The metro area's 89 New Hampshire tracts are not included.</figcaption>
+  </figure>
+  <ol class="contents" aria-label="Contents">
+    <li><a href="#sources">Sources</a></li>
+    <li><a href="#pipeline">Pipeline</a></li>
+    <li><a href="#lai">The LAI model</a></li>
+    <li><a href="#extract">Extraction</a></li>
+    <li><a href="#browser">In the browser</a></li>
+    <li><a href="#profiles">Households</a></li>
+    <li><a href="#losing-ground">Versus <em>Losing Ground</em></a></li>
+    <li><a href="#limits">Limitations</a></li>
+    <li><a href="#refs">References</a></li>
+  </ol>
+</header>
+
+<section class="sec" id="sources">
+  <header><span class="no">1</span><h2>Data sources</h2><p>The map reads LAI directly. Everything else reaches it through LAI's model.</p></header>
+  <div class="body">
+    <div class="table-scroll"><table>
+      <thead><tr><th>Source</th><th>Supplies</th><th>Years</th><th>Role</th></tr></thead>
+      <tbody>
+        <tr class="group"><td colspan="4">Read directly by the explorer</td></tr>
+        <tr><th><a href="https://hudgis-hud.opendata.arcgis.com/datasets/HUD::location-affordability-index-v-3/about">HUD/DOT Location Affordability Index v3</a></th><td>Per tract and household: modeled housing cost, cars, miles driven, transit trips, and the cost of each</td><td>Released 2019; ACS 2012–16; 2016 $</td><td>Every value on the map and in the panel</td></tr>
+        <tr><th>Census tract boundaries</th><td>Polygons, GEOID, county; served with the LAI layer</td><td>2010 tracts</td><td>Map shapes, simplified to about 20 m</td></tr>
+        <tr><th><a href="https://carto.com/basemaps">CARTO Positron</a>, with <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> data</th><td>Streets, water, place names</td><td>Live</td><td>Background only</td></tr>
+        <tr class="group"><td colspan="4">Used inside LAI's model</td></tr>
+        <tr><th>American Community Survey, 5-year</th><td>Gross rent, owner costs, cars, transit commute share, household size, commuters, income, tenure, housing stock</td><td>2012–2016</td><td>Training data</td></tr>
+        <tr><th>Census TIGER/Line</th><td>Land area and block counts, for density measures</td><td>2016</td><td>Model inputs</td></tr>
+        <tr><th>Census LEHD LODES v7</th><td>Job access indices, job and retail density, median commute distance</td><td>2014</td><td>Model inputs</td></tr>
+        <tr><th>Illinois EPA odometer readings</th><td>Miles driven, from 900,000+ VIN-matched vehicles around Chicago and St. Louis</td><td>2013–2015</td><td>Fits the miles-driven model, applied nationally plus 8%</td></tr>
+        <tr><th>Consumer Expenditure Survey</th><td>Per-vehicle depreciation, finance, ownership and upkeep costs in five income groups</td><td>2005–2010, 2010 $</td><td>Cost per car and per mile</td></tr>
+        <tr><th>EIA gas prices, national fuel economy</th><td>$3.745 per gallon in the Boston region; 21.6 mpg</td><td>2014</td><td>Cost per mile</td></tr>
+        <tr><th>National Transit Database</th><td>Transit agency revenue and trips by urbanized area</td><td>2014</td><td>Transit trips and cost per trip</td></tr>
+      </tbody>
+    </table></div>
+  </div>
+</section>
+
+<section class="sec" id="pipeline">
+  <header><span class="no">2</span><h2>Processing pipeline</h2></header>
+  <div class="body">
+    <ol class="steps">
+      <li><b>LAI model</b><span>HUD, DOT and CNT fit regressions nationwide, then predict H and T for eight households in every tract.</span></li>
+      <li><b>Download</b><span>Fetches the 904 Boston-area tracts, keeps nine fields per household, checks the totals, saves them as GeoJSON.</span></li>
+      <li><b>Page start-up</b><span>Recovers LAI's unit costs from the data and confirms they rebuild every T.</span></li>
+      <li><b>Map and panel</b><span>Colors tracts by the chosen measure; sliders recompute H+T from the unit costs.</span></li>
+    </ol>
+  </div>
+</section>
+
+<section class="sec" id="lai">
+  <header><span class="no">3</span><h2>How LAI produces each number</h2><p>A statistical model, not a spending survey.</p></header>
+  <div class="body">
+    <p>HUD and DOT built LAI with the Center for Neighborhood Technology (CNT), the group behind the H+T Index that <em>Losing Ground</em> used.</p>
+    <h3>The models</h3>
+    <ul>
+      <li><b>A simultaneous-equation model</b> predicts six outcomes together, each for owners and for renters: housing cost, cars per household and transit commute share. Fitting them jointly lets them influence each other; owner and renter housing costs, for example, move together.</li>
+      <li><b>A separate regression for miles driven</b>, fitted on the Illinois odometer data and run once per household rather than by tenure.</li>
+      <li>About 18 predictors: household density, block density, job and retail access, local job and retail density, median commute distance, share of rentals, share of single-family detached homes, median rooms, tract income relative to the region, household size and commuters. Housing cost is trained on ACS median gross rent (renters) and median selected monthly owner costs (owners).</li>
+    </ul>
+    <h3>Holding the household constant</h3>
+    <p>LAI runs the fitted models with each tract's neighborhood but swaps in one of eight fixed households (<a href="#profiles">section 6</a>). Each output is what that household would be predicted to spend there, which isolates the effect of place.</p>
+    <h3>From travel to dollars</h3>
+<div class="formula">T = cars × cost per car + miles × cost per mile + transit trips × cost per trip
+
+<span class="c">cost per car   depreciation + finance + fixed ownership     CES, by income group
+cost per mile  gas price ÷ 21.6 mpg × (1 + upkeep ratio)    EIA price, CES ratio
+cost per trip  agency revenue ÷ trips in urbanized area     NTD 2014</span></div>
+    <p>Car costs come in five income groups (under $20k, $20–40k, $40–60k, $60–100k, $100k and up, in 2010 dollars), inflated to 2016 by a factor of 1.0576514. Transit cost is shared out by each tract's share of transit commuters.</p>
+    <h3>Owners and renters combined</h3>
+    <p>LAI publishes owner and renter outputs and a combined value. The map uses the combined fields (<code>model_h_cost</code>, <code>model_autos_per_hh</code> and so on). LAI's documentation does not define the combination, but the data do: combined housing equals renter share (<code>pct_renters</code>) × renter value + owner share × owner value, within $1 in every tract for every household.</p>
+  </div>
+</section>
+
+<section class="sec" id="extract">
+  <header><span class="no">4</span><h2>Extracting the Boston data</h2><p>Downloaded once from HUD's public map service.</p></header>
+  <div class="body">
+    <ol>
+      <li><b>Query</b> the LAI v3 ArcGIS FeatureServer with <code>GEOID LIKE '25%' AND area_stfid = 14460</code>: Massachusetts tracts in the Boston–Cambridge–Newton metro (CBSA 14460). That keeps 904 of the metro's 993 tracts.</li>
+      <li><b>Geometry</b> in WGS84, 5-decimal coordinates, simplified by the server at 0.0002° (about 20 m). File size: 1.3 MB.</li>
+      <li><b>Check</b> that the three cost parts sum to LAI's published <code>t_cost</code> within $1, and that combined housing equals the renter-share-weighted mean of renter and owner housing within $1, for every tract and household.</li>
+      <li><b>Drop</b> tracts with no geometry or any missing value (water, parkland). None of the 904 were dropped.</li>
+      <li><b>Write</b> one GeoJSON file. Each tract carries <code>geoid</code>, <code>county</code> and <code>p</code>, eight rows of nine numbers, one row per household. It also carries <code>rent</code>, the renter share, and <code>hr</code>, each household's renter housing cost; only the <a href="#y2026">2026 conversion</a> uses them.</li>
+    </ol>
+
+    <figure class="record" aria-labelledby="rec-cap">
+      <div class="title">One row of <code>p</code>, as stored: the moderate-income family (<code>p[6]</code>) in tract 106, Suffolk County (GEOID 25025010600). The top edge of each cost field is colored to match its bar in the map panel.</div>
+      <ol class="cells">
+        <li><span class="off">0</span><span class="val">62247</span><span class="lbl">Income, $/yr</span></li>
+        <li class="k-house"><span class="off">1</span><span class="val">1981.854</span><span class="lbl">Housing, $/month</span></li>
+        <li><span class="off">2</span><span class="val">0.8097</span><span class="lbl">Cars</span></li>
+        <li><span class="off">3</span><span class="val">16924.05</span><span class="lbl">Miles/yr</span></li>
+        <li><span class="off">4</span><span class="val">490.2373</span><span class="lbl">Transit trips/yr</span></li>
+        <li class="k-own"><span class="off">5</span><span class="val">3154.768</span><span class="lbl">Owning cars, $/yr</span></li>
+        <li class="k-drive"><span class="off">6</span><span class="val">3878.313</span><span class="lbl">Driving, $/yr</span></li>
+        <li class="k-transit"><span class="off">7</span><span class="val">448.9719</span><span class="lbl">Transit, $/yr</span></li>
+        <li><span class="off">8</span><span class="val">3</span><span class="lbl">Car-cost group</span></li>
+      </ol>
+      <div class="brackets" aria-hidden="true">
+        <span style="grid-column: 1 / 2"><b>Profile</b></span>
+        <span style="grid-column: 2 / 3"><b>H</b></span>
+        <span style="grid-column: 3 / 6"><b>Modeled travel</b></span>
+        <span style="grid-column: 6 / 9"><b>T, in dollars</b></span>
+        <span style="grid-column: 9 / 10"><b>Lookup</b></span>
+      </div>
+      <dl class="derive">
+        <dt>[5] + [6] + [7]</dt><dd><b>$7,482</b> per year, LAI's <code>t_cost</code>; checked to ±$1 at download</dd>
+        <dt>[5] ÷ [2]</dt><dd><b>$3,896</b> per car per year, the group-3 rate</dd>
+        <dt>[6] ÷ [3]</dt><dd><b>$0.229</b> per mile</dd>
+        <dt>[7] ÷ [4]</dt><dd><b>$0.92</b> per transit trip in this tract</dd>
+        <dt>([1] × 12 + T) ÷ [0]</dt><dd><b>50.2%</b> of income on H+T, equal to LAI's published <code>ht</code></dd>
+      </dl>
+      <figcaption id="rec-cap">Values are rounded to four decimals at download.</figcaption>
+    </figure>
+
+    <div class="table-scroll"><table>
+      <thead><tr><th>Index</th><th>LAI field</th><th>Meaning</th><th>Unit</th></tr></thead>
+      <tbody>
+        <tr><td class="num">0</td><td><code>control_hh_income</code></td><td>Household income for the profile</td><td>$/yr</td></tr>
+        <tr><td class="num">1</td><td><code>model_h_cost</code></td><td>Modeled housing cost, owners and renters combined</td><td>$/month</td></tr>
+        <tr><td class="num">2</td><td><code>model_autos_per_hh</code></td><td>Modeled cars per household</td><td>cars</td></tr>
+        <tr><td class="num">3</td><td><code>model_vmt_per_hh</code></td><td>Modeled miles driven per household</td><td>miles/yr</td></tr>
+        <tr><td class="num">4</td><td><code>transit_trips</code></td><td>Modeled transit trips per household</td><td>trips/yr</td></tr>
+        <tr><td class="num">5</td><td><code>auto_own_cost</code></td><td>Cost of owning cars</td><td>$/yr</td></tr>
+        <tr><td class="num">6</td><td><code>vmt_cost</code></td><td>Cost of driving: fuel and upkeep</td><td>$/yr</td></tr>
+        <tr><td class="num">7</td><td><code>transit_cost</code></td><td>Transit spending</td><td>$/yr</td></tr>
+        <tr><td class="num">8</td><td><code>income_bin</code></td><td>LAI car-cost income group, 1–5</td><td></td></tr>
+      </tbody>
+      <caption>All fields are prefixed <code>hh1_</code> to <code>hh8_</code> in the source layer, one set per household.</caption>
+    </table></div>
+  </div>
+</section>
+
+<section class="sec" id="browser">
+  <header><span class="no">5</span><h2>What the page computes</h2><p>Done in the browser each time the page loads.</p></header>
+  <div class="body">
+    <h3>Map colors</h3>
+    <ul>
+      <li><b>H+T, Housing, Transportation</b> as a share of income: (12 × monthly housing + T) ÷ income, and its two parts. These reproduce LAI's own <code>ht</code>, <code>h</code> and <code>t</code>.</li>
+      <li><b>Housing $/person, Transportation $/person:</b> 12 × monthly housing, and T, in dollars per year, divided by the household's size (4, 1, 1, 1, 2, 3, 3, 4 people for the eight households). Size is fixed per household type, so the map pattern matches the per-household dollar cost; dividing makes household types comparable.</li>
+      <li><b>Income:</b> the tract's ACS median household income (LAI's <code>median_hh_income</code>). It ignores the household picker, because LAI holds each household's income fixed region-wide. Three tracts without a published median are grey.</li>
+      <li><b>Cars</b> and <b>Miles driven</b> as published.</li>
+    </ul>
+    <p>The 904 tracts are split into seven classes with equal numbers of tracts. Tied values merge classes, so a legend can show fewer than seven. Tracts are not weighted by population.</p>
+
+    <h3>Unit costs recovered from the data</h3>
+    <p>The sliders need LAI's unit costs. Rather than re-implement LAI's formulas, the page reads them back out of the published outputs:</p>
+    <ul>
+      <li><b>Per car and per mile:</b> the median of <code>auto_own_cost ÷ cars</code> and <code>vmt_cost ÷ miles</code> within each income group. They are constant across the region, so the median recovers them exactly.</li>
+      <li><b>Per transit trip:</b> the tract's own <code>transit_cost ÷ transit_trips</code>; tracts with no modeled trips use that household's median.</li>
+      <li><b>Income group</b> of a slider income: divide by 1.0576514, then apply LAI's group edges. This reproduces the published group for all 7,232 tract–household rows.</li>
+    </ul>
+    <table>
+      <thead><tr><th>Group</th><th class="r">Income, 2016 $</th><th class="r">Per car, per year</th><th class="r">Per mile</th></tr></thead>
+      <tbody class="num">
+        <tr><td>1</td><td class="r">under 21,153</td><td class="r">$3,457</td><td class="r">$0.235</td></tr>
+        <tr><td>2</td><td class="r">21,153–42,306</td><td class="r">$3,697</td><td class="r">$0.229</td></tr>
+        <tr><td>3</td><td class="r">42,306–63,459</td><td class="r">$3,896</td><td class="r">$0.229</td></tr>
+        <tr><td>4</td><td class="r">63,459–105,765</td><td class="r">$4,088</td><td class="r">$0.229</td></tr>
+        <tr><td>5</td><td class="r">105,765 and up</td><td class="r">$4,618</td><td class="r">$0.239</td></tr>
+      </tbody>
+      <caption>Recovered from the Boston-area data. Median transit cost per trip, by household: $0.80 to $0.87.</caption>
+    </table>
+    <p class="note">LAI's published outputs do not exactly match its documented formula. Per-car costs run about 4.5% above the methodology's Table 13 totals × 1.0576514; per-mile costs are within about 1% of the formula without that inflation factor. The map follows the published outputs.</p>
+
+    <h3>Self-check</h3>
+    <p>An automated test rebuilds T from the recovered unit costs for all 904 tracts × 8 households and requires each to land within $25 of LAI's value, and each income in its published group. It repeats the T check on the 2026 figures, checks that the conversion with every factor at 1 changes nothing, and checks that renter and owner housing are inflated separately. All pass.</p>
+
+    <h3>The scenario sliders</h3>
+<div class="formula">H       = monthly housing cost × 12
+T       = cars × per car[group(income)] + miles × per mile[group(income)] + trips × tract per trip
+H+T (%) = (H + T) ÷ income × 100</div>
+    <ul>
+      <li>Sliders start at the tract's modeled values, shown as "model" under each.</li>
+      <li>With "Keep miles per car fixed", changing cars scales miles in proportion.</li>
+      <li><b>The sliders do not re-run LAI.</b> Changing income only changes the car-cost group. In the model, income also predicts car ownership, driving and housing. The sliders show the budget arithmetic in a place, not how behavior would respond to policy.</li>
+      <li>The dashed 45% line is CNT's common H+T benchmark (30% housing plus 15% transportation). Neither LAI nor <em>Losing Ground</em> defines it.</li>
+    </ul>
+
+    <h3 id="y2026">Estimated 2026 dollars</h3>
+    <p>The <b>Dollars</b> switch in the menu restates every dollar figure, including incomes, from LAI's 2016 dollars to estimated 2026 dollars. Each part of H and T gets its own factor, taken from the published series that best matches it. Cars, miles driven, transit trips and where households live stay as LAI modeled them for 2012–16. The result answers "what would LAI's 2012–16 households pay at 2026 prices and incomes", not "what do households spend in 2026".</p>
+    <div class="table-scroll"><table>
+      <thead><tr><th>Part</th><th class="r">Factor</th><th>From → to</th><th>Source</th></tr></thead>
+      <tbody>
+        <tr><th>Income: households and tract medians</th><td class="r num">× 1.569</td><td>$77,809 → $118,759, then × 1.028</td><td>ACS B19013, Boston metro median household income: 2012–16 5-year (LAI's own 100% figure) → 2025 1-year. Then Boston CPI-U, Jan–Sep 2026 over Jan–Sep 2025.</td></tr>
+        <tr><th>Housing, renter part</th><td class="r num">× 1.807</td><td>$1,274 → $2,221, then × 1.036</td><td>ACS B25064, metro median gross rent, same years. Then Boston CPI rent of primary residence, Jan–Oct.</td></tr>
+        <tr><th>Housing, owner part</th><td class="r num">× 1.399</td><td>$1,851 → $2,518, then × 1.028</td><td>ACS B25088, metro median selected monthly owner costs, same years. Then Boston CPI-U.</td></tr>
+        <tr><th>Per car: depreciation</th><td class="r num">× 1.243</td><td>2016 → 2026, Jan–Oct</td><td>CPI new and used motor vehicles, U.S.</td></tr>
+        <tr><th>Per car: finance charges</th><td class="r num">× 2.223</td><td>4.14% → 7.40% loan rate</td><td>Federal Reserve G.19, 60-month new-car loans at commercial banks, times the depreciation factor (interest scales with rate and loan size).</td></tr>
+        <tr><th>Per car: fixed ownership</th><td class="r num">× 1.795</td><td>2016 → 2026, Jan–Oct</td><td>CPI motor vehicle insurance, U.S.</td></tr>
+        <tr><th>Per mile: fuel</th><td class="r num">$3.817/gal</td><td>LAI's $3.745 (2014) → Jan–Oct 2026 average</td><td>EIA New England regular retail gasoline, monthly.</td></tr>
+        <tr><th>Per mile: upkeep</th><td class="r num">× 1.716</td><td>2014 → 2026, Jan–Oct</td><td>CPI motor vehicle maintenance and repair, U.S. LAI prices upkeep as a ratio to 2014 fuel cost, so 2014 is its base year.</td></tr>
+        <tr><th>Transit, per trip</th><td class="r num">× 1.071</td><td>$1.49 → $1.60 fare revenue per trip, 2015 → 2025</td><td>NTD time series 2.1, all agencies in the Boston urbanized area, demand response excluded: the same fares-over-trips measure LAI took from 2014 NTD.</td></tr>
+      </tbody>
+      <caption>CPI comparisons use the same months in both years. ACS figures are for the whole Boston–Cambridge–Newton metro, New Hampshire included, the same area as LAI's median income.</caption>
+    </table></div>
+<div class="formula">H 2026        = renter share × renter H × 1.807 + (H − renter share × renter H) × 1.399
+per car 2026  = per car × (depreciation × 1.243 + finance × 2.223 + fixed × 1.795) ÷ their sum
+per mile 2026 = $3.817 ÷ 21.6 mpg + (per mile − $3.745 ÷ 21.6 mpg) × 1.716
+
+<span class="c">depreciation, finance, fixed   LAI Table 13 dollars for the household's car-cost group
+car-cost group                 still chosen on LAI-dollar income: 2026 income ÷ 1.569</span></div>
+    <table>
+      <thead><tr><th>Group</th><th class="r">Per car, LAI</th><th class="r">Per car, 2026</th><th class="r">Per mile, LAI</th><th class="r">Per mile, 2026</th></tr></thead>
+      <tbody class="num">
+        <tr><td>1</td><td class="r">$3,457</td><td class="r">$4,777</td><td class="r">$0.235</td><td class="r">$0.282</td></tr>
+        <tr><td>2</td><td class="r">$3,697</td><td class="r">$5,186</td><td class="r">$0.229</td><td class="r">$0.273</td></tr>
+        <tr><td>3</td><td class="r">$3,896</td><td class="r">$5,501</td><td class="r">$0.229</td><td class="r">$0.272</td></tr>
+        <tr><td>4</td><td class="r">$4,088</td><td class="r">$5,773</td><td class="r">$0.229</td><td class="r">$0.273</td></tr>
+        <tr><td>5</td><td class="r">$4,618</td><td class="r">$6,469</td><td class="r">$0.239</td><td class="r">$0.289</td></tr>
+      </tbody>
+      <caption>Median transit cost per trip, by household: $0.85 to $0.93 in 2026. The housing factor ranges from 1.40 in all-owner tracts to 1.78 in mostly-renter tracts (median 1.53).</caption>
+    </table>
+    <h3>What the conversion changes</h3>
+    <div class="table-scroll"><table>
+      <thead><tr><th>Household</th><th class="r">Income, 2026</th><th class="r">H</th><th class="r">T</th><th class="r">H+T</th><th class="r">Tracts at 45%+</th></tr></thead>
+      <tbody class="num">
+        <tr><th>Median-income family</th><td class="r">$122,082</td><td class="r">26.7 → 26.0%</td><td class="r">18.9 → 15.8%</td><td class="r">45.8 → 42.2%</td><td class="r">58 → 2%</td></tr>
+        <tr><th>Very low-income individual</th><td class="r">$18,640</td><td class="r">54.1 → 55.1%</td><td class="r">50.3 → 42.1%</td><td class="r">104.1 → 96.8%</td><td class="r">100 → 100%</td></tr>
+        <tr><th>Working individual</th><td class="r">$61,042</td><td class="r">30.2 → 30.1%</td><td class="r">21.3 → 17.9%</td><td class="r">51.7 → 48.0%</td><td class="r">91 → 92%</td></tr>
+        <tr><th>Single professional</th><td class="r">$164,811</td><td class="r">19.4 → 18.7%</td><td class="r">9.5 → 8.1%</td><td class="r">29.0 → 27.0%</td><td class="r">0 → 0%</td></tr>
+        <tr><th>Retired couple</th><td class="r">$97,666</td><td class="r">34.3 → 32.8%</td><td class="r">11.5 → 9.8%</td><td class="r">46.0 → 43.0%</td><td class="r">57 → 20%</td></tr>
+        <tr><th>Single-parent family</th><td class="r">$61,042</td><td class="r">39.0 → 38.3%</td><td class="r">24.8 → 20.8%</td><td class="r">64.3 → 59.5%</td><td class="r">100 → 100%</td></tr>
+        <tr><th>Moderate-income family</th><td class="r">$97,666</td><td class="r">31.7 → 30.6%</td><td class="r">17.0 → 14.3%</td><td class="r">49.0 → 45.4%</td><td class="r">79 → 59%</td></tr>
+        <tr><th>Dual-professional family</th><td class="r">$183,124</td><td class="r">22.4 → 21.5%</td><td class="r">14.1 → 11.9%</td><td class="r">36.7 → 33.8%</td><td class="r">0 → 0%</td></tr>
+      </tbody>
+      <caption>Medians across tracts, unweighted, LAI dollars → estimated 2026 dollars. Metro incomes rose 57%, faster than car costs (about 40%), per-mile costs (about 20%) and fares (7%), so T's share of income falls for every household. Renter housing rose 81%, faster than income, so H's share rises in mostly-renter tracts and falls in mostly-owner ones. The large drop in tracts at 45% or more for the median-income family is mostly because its 2016 median sat just above the line.</caption>
+    </table></div>
+    <h3>Limits of the conversion</h3>
+    <ul>
+      <li><b>Behavior is frozen.</b> Car ownership, driving, transit use and where each household type lives are LAI's 2012–16 predictions. Post-2020 changes such as remote work and lower transit ridership are not in the numbers.</li>
+      <li><b>One factor per cost, region-wide.</b> Only tenure varies by tract. Neighborhoods where rents rose faster than the metro median, which is where displacement pressure is highest, are understated.</li>
+      <li><b>Medians are not unit prices.</b> ACS medians move with the mix of homes and households as well as with prices. The ACS ratios run from LAI's 2012–16 average to a single 2025 year, which is what the conversion needs, because LAI's numbers are that average.</li>
+      <li><b>2026 is partly projected.</b> ACS stops at 2025, so income and housing are carried into 2026 by Boston CPI, which assumes no real income growth in 2026. NTD stops at 2025, so fares are 2025's. The 2015 NTD year stands in for LAI's 2014, the first year of the published series.</li>
+      <li><b>National car indexes, fixed fuel economy.</b> Vehicle prices, insurance and repair use U.S. CPI, not Massachusetts. Fuel economy stays at LAI's 21.6 mpg; the fleet has become more efficient since 2014, so 2026 fuel cost is somewhat overstated.</li>
+    </ul>
+  </div>
+</section>
+
+<section class="sec" id="profiles">
+  <header><span class="no">6</span><h2>The eight households</h2><p>Incomes are shares of the metro median household income, $77,809.</p></header>
+  <div class="body">
+    <div class="table-scroll"><table>
+      <thead><tr><th>Household</th><th class="r">Income</th><th class="r">People</th><th class="r">Commuters</th><th class="r">Group</th><th class="r">H</th><th class="r">T</th><th class="r">H+T</th><th class="r">Tracts at 45%+</th></tr></thead>
+      <tbody>
+        <tr><th>Median-income family, 100%</th><td class="r num">$77,809</td><td class="r num">4</td><td class="r num">2</td><td class="r num">4</td><td class="r num">26.7%</td><td class="r num">18.9%</td><td class="r num">45.8%</td><td class="r num">58%</td></tr>
+        <tr><th>Very low-income individual, poverty line</th><td class="r num">$11,880</td><td class="r num">1</td><td class="r num">1</td><td class="r num">1</td><td class="r num">54.1%</td><td class="r num">50.3%</td><td class="r num">104.1%</td><td class="r num">100%</td></tr>
+        <tr><th>Working individual, 50%</th><td class="r num">$38,905</td><td class="r num">1</td><td class="r num">1</td><td class="r num">2</td><td class="r num">30.2%</td><td class="r num">21.3%</td><td class="r num">51.7%</td><td class="r num">91%</td></tr>
+        <tr><th>Single professional, 135%</th><td class="r num">$105,042</td><td class="r num">1</td><td class="r num">1</td><td class="r num">4</td><td class="r num">19.4%</td><td class="r num">9.5%</td><td class="r num">29.0%</td><td class="r num">0%</td></tr>
+        <tr><th>Retired couple, 80%</th><td class="r num">$62,247</td><td class="r num">2</td><td class="r num">0</td><td class="r num">3</td><td class="r num">34.3%</td><td class="r num">11.5%</td><td class="r num">46.0%</td><td class="r num">57%</td></tr>
+        <tr><th>Single-parent family, 50%</th><td class="r num">$38,905</td><td class="r num">3</td><td class="r num">1</td><td class="r num">2</td><td class="r num">39.0%</td><td class="r num">24.8%</td><td class="r num">64.3%</td><td class="r num">100%</td></tr>
+        <tr><th>Moderate-income family, 80%</th><td class="r num">$62,247</td><td class="r num">3</td><td class="r num">1</td><td class="r num">3</td><td class="r num">31.7%</td><td class="r num">17.0%</td><td class="r num">49.0%</td><td class="r num">79%</td></tr>
+        <tr><th>Dual-professional family, 150%</th><td class="r num">$116,714</td><td class="r num">4</td><td class="r num">2</td><td class="r num">5</td><td class="r num">22.4%</td><td class="r num">14.1%</td><td class="r num">36.7%</td><td class="r num">0%</td></tr>
+      </tbody>
+      <caption>H, T and H+T are medians across tracts, unweighted, as a share of income. Median H+T is its own median, not the sum of the two columns.</caption>
+    </table></div>
+  </div>
+</section>
+
+<section class="sec" id="losing-ground">
+  <header><span class="no">7</span><h2>Differences from <em>Losing Ground</em></h2><p>Hickey, Lubell, Haas and Morse, 2012. Methodology on report pp. 22–23.</p></header>
+  <div class="body">
+    <p><em>Losing Ground</em> took transportation costs from CNT's H+T Affordability Index, updated to 2006–2010 data, and housing costs straight from the ACS.</p>
+    <h3>What is the same</h3>
+    <ul>
+      <li><b>How T is built:</b> predicted cars, miles and transit use at the tract level, times unit costs, summed. All household travel counts, not only commuting.</li>
+      <li><b>What counts as housing:</b> ACS gross rent (rent plus utilities and fuels) for renters; selected monthly owner costs (mortgage, taxes, insurance, utilities, fees) for owners.</li>
+      <li><b>The burden measure:</b> (H + T) ÷ income.</li>
+      <li><b>The income yardstick:</b> the report's Boston range of $35,930–71,859 (50–100%) implies a median of $71,859 in 2010 dollars, about $79,000 in 2016 dollars, close to LAI's $77,809.</li>
+    </ul>
+
+    <h3>What differs</h3>
+    <div class="table-scroll"><table class="diff">
+      <thead><tr><th></th><th><em>Losing Ground</em>, 2012</th><th>This map, LAI v3</th><th>Effect</th></tr></thead>
+      <tbody>
+        <tr><th>Data years</th><td>ACS 2006–2010, 2010 $; compared with the 2000 Census</td><td>ACS 2012–2016, 2016 $</td><td>Six years apart; dollars differ by about 10%</td></tr>
+        <tr><th>Housing cost</th><td><b>Observed</b> median rent or owner costs, from ACS microdata by income and tenure group</td><td><b>Modeled</b> for a standard household</td><td>The largest conceptual difference: actual payments versus a prediction</td></tr>
+        <tr><th>Household</th><td>Real households grouped at 0–50%, 50–100% and 100%+ of median; the headline group is 50–100%</td><td>Eight fixed profiles</td><td>No profile equals the report's 50–100% group; the moderate-income family (80%) is closest</td></tr>
+        <tr><th>Traits fed to the T model</th><td>Each group's median income, average size and commuters, from microdata by area</td><td>The profile's fixed income, size and commuters</td><td>The report's inputs follow who actually lives there</td></tr>
+        <tr><th>Renters and owners</th><td>Reported separately: renters, owners with and without a mortgage; separate T models</td><td>One combined value</td><td>Hides the gap: in sampled Suffolk tracts owner H+T runs 5–15 points above renter H+T</td></tr>
+        <tr><th>Cost per car</th><td>AAA 2008: <b>$5,576</b> at every income</td><td>CES: <b>$3,457–4,618</b>, rising with income</td><td>Much lower car costs on the map, especially at low incomes</td></tr>
+        <tr><th>Cost per mile</th><td>AAA 2008: <b>17.0¢</b>, regionally adjusted for fuel</td><td><b>About 23¢</b></td><td>Partly offsets the lower car costs for heavy drivers</td></tr>
+        <tr><th>Transit cost</th><td>No factor stated</td><td>NTD revenue per trip, about $0.80–0.87</td><td>Unknown</td></tr>
+        <tr><th>Results geography</th><td>Averages for 25 metros; tract maps only for Philadelphia</td><td>Tract map for Boston</td><td>No Boston tract values in the report to check against</td></tr>
+        <tr><th>Metro boundary</th><td>Boston–Cambridge–Quincy, MA–NH, including New Hampshire</td><td>Five Massachusetts counties</td><td>89 New Hampshire tracts left out</td></tr>
+        <tr><th>Weighting</th><td>Metro figures built from area medians, reflecting where households live</td><td>Tracts unweighted</td><td>Map summaries are not household averages</td></tr>
+        <tr><th>Tract housing cost</th><td>Tract median × (group median ÷ overall median) for the area, Philadelphia maps only</td><td>Modeled per household in each tract</td><td>Different routes to tract-level H</td></tr>
+        <tr><th>45% line</th><td>Not stated</td><td>Shown for reference</td><td>A CNT convention, not a finding of either source</td></tr>
+      </tbody>
+    </table></div>
+
+    <h3>How much the car-cost factors matter</h3>
+    <p>Applying the report's AAA factors ($5,576 per car, 17¢ per mile, inflated ×1.10 to 2016) to LAI's own predicted cars and miles, transit unchanged. Medians across tracts:</p>
+    <div class="table-scroll"><table>
+      <thead><tr><th>Household</th><th class="r">Cars</th><th class="r">Miles/yr</th><th class="r">T, LAI</th><th class="r">T, report's factors</th><th class="r">Ratio</th><th></th></tr></thead>
+      <tbody>
+        <tr><th>Median-income family</th><td class="r num">2.08</td><td class="r num">25,549</td><td class="r num">$14,668</td><td class="r num">$17,817</td><td class="r num">1.22</td><td><span class="pair"><i class="lai" style="width:82.3%"></i><i class="lg" style="width:100%"></i></span></td></tr>
+        <tr><th>Moderate-income family</th><td class="r num">1.61</td><td class="r num">18,147</td><td class="r num">$10,578</td><td class="r num">$13,373</td><td class="r num">1.26</td><td><span class="pair"><i class="lai" style="width:59.4%"></i><i class="lg" style="width:75.1%"></i></span></td></tr>
+        <tr><th>Single-parent family</th><td class="r num">1.51</td><td class="r num">17,224</td><td class="r num">$9,663</td><td class="r num">$12,568</td><td class="r num">1.30</td><td><span class="pair"><i class="lai" style="width:54.2%"></i><i class="lg" style="width:70.5%"></i></span></td></tr>
+        <tr><th>Working individual</th><td class="r num">1.34</td><td class="r num">13,822</td><td class="r num">$8,289</td><td class="r num">$10,997</td><td class="r num">1.32</td><td><span class="pair"><i class="lai" style="width:46.5%"></i><i class="lg" style="width:61.7%"></i></span></td></tr>
+      </tbody>
+      <caption>Isolates the cost factors only; not a re-run of the report's model. ×1.10 is approximate CPI-U inflation, 2010 to 2016.</caption>
+    </table></div>
+    <div class="key"><span><i class="lai"></i>T with LAI factors</span><span><i class="lg"></i>T with the report's factors</span></div>
+    <p>With flat AAA car costs, transportation costs would be <b>21–32% higher</b>, the gap widest for lower-income households, whose CES car costs are lowest.</p>
+
+    <h3>Rough comparison with the report's Boston figures</h3>
+    <div class="table-scroll"><table>
+      <thead><tr><th></th><th class="r">Income</th><th class="r">H share</th><th class="r">T</th><th class="r">T share</th><th class="r">H+T</th></tr></thead>
+      <tbody>
+        <tr><th><em>Losing Ground</em>, renters at 50–100%, 2010 $</th><td class="r num">$51,060</td><td class="r num">28%</td><td class="r num">$10,959</td><td class="r num">21%</td><td class="r num">49%</td></tr>
+        <tr><th><em>Losing Ground</em>, owners at 50–100%, 2010 $</th><td class="r num">$55,575</td><td class="r num">33%</td><td class="r num">$13,316</td><td class="r num">24%</td><td class="r num">57%</td></tr>
+        <tr><th>This map, moderate-income family at 80%, median tract, 2016 $</th><td class="r num">$62,247</td><td class="r num">31.7%</td><td class="r num">$10,578</td><td class="r num">17.0%</td><td class="r num">49.0%</td></tr>
+      </tbody>
+      <caption>Report Appendices 2 and 3, Boston–Cambridge–Quincy, MA–NH. Years, area, households and weighting all differ, so matching totals are partly coincidence: the map's housing share is higher and its transportation share lower.</caption>
+    </table></div>
+  </div>
+</section>
+
+<section class="sec" id="limits">
+  <header><span class="no">8</span><h2>Limitations</h2></header>
+  <div class="body">
+    <ul>
+      <li><b>Everything is modeled.</b> Neither H nor T is what a tract's residents actually spend.</li>
+      <li><b>Miles driven come from Illinois</b> odometer data, applied nationwide with an 8% adjustment.</li>
+      <li><b>Tenure is blended,</b> hiding the owner–renter difference <em>Losing Ground</em> emphasized.</li>
+      <li><b>The data are old.</b> 2012–2016 costs predate recent Boston rent and price growth and MBTA fare changes. The 2026 switch updates prices and incomes only (<a href="#y2026">section 5</a>).</li>
+      <li><b>The sliders are bookkeeping, not prediction</b> (<a href="#browser">section 5</a>).</li>
+      <li><b>Boundaries are simplified</b> to about 20 m: fine regionally, not for parcel questions.</li>
+    </ul>
+  </div>
+</section>
+
+<section class="sec" id="refs">
+  <header><span class="no">9</span><h2>References</h2></header>
+  <div class="body">
+    <ul class="refs">
+      <li>Hickey, R., Lubell, J., Haas, P., and Morse, S. (2012). <em>Losing Ground: The Struggle of Moderate-Income Households to Afford the Rising Costs of Housing and Transportation.</em> Center for Housing Policy and Center for Neighborhood Technology. <span class="quiet">Zotero: hickey2012.</span></li>
+      <li>U.S. HUD and DOT (2019). <a href="https://files.hudexchange.info/resources/documents/Location-Affordability-Index-Version-3-Data-and-Methodology.pdf"><em>Location Affordability Index Version 3: Data and Methodology.</em></a> <span class="quiet">Zotero: Housing Policy Paper collection.</span></li>
+      <li>HUD. <a href="https://hudgis-hud.opendata.arcgis.com/datasets/HUD::location-affordability-index-v-3/about">Location Affordability Index v.3</a>, ArcGIS dataset.</li>
+      <li>CNT. <a href="https://htaindex.cnt.org/about/">H+T Affordability Index methods</a>.</li>
+      <li>U.S. Census Bureau. <a href="https://data.census.gov/table/ACSDT1Y2025.B19013?g=310XX00US14460">American Community Survey</a> tables B19013, B25064 and B25088, Boston–Cambridge–Newton metro, 2012–16 5-year and 2025 1-year. <span class="quiet">Zotero: census2026acs.</span></li>
+      <li>U.S. Bureau of Labor Statistics. <a href="https://www.bls.gov/regions/northeast/data/consumerpriceindex_boston_table.htm">CPI, Boston–Cambridge–Newton</a> (series CUURS11ASA0, CUURS11ASEHA) and <a href="https://www.bls.gov/cpi/data.htm">U.S. CPI-U</a> (CUUR0000SETA, CUUR0000SETE, CUUR0000SETD), through October 2026. <span class="quiet">Zotero: bls2026boston, bls2026cpi.</span></li>
+      <li>U.S. Energy Information Administration. <a href="https://www.eia.gov/dnav/pet/hist/LeafHandler.ashx?n=PET&amp;s=EMM_EPMR_PTE_R1X_DPG&amp;f=M">New England regular gasoline retail prices</a>, monthly. <span class="quiet">Zotero: eia2026gas.</span></li>
+      <li>Federal Reserve. <a href="https://www.federalreserve.gov/releases/g19/current/default.htm">G.19 Consumer Credit</a>, 60-month new-car loan rate at commercial banks (FRED RIFLPBCIANM60NM). <span class="quiet">Zotero: frb2026g19.</span></li>
+      <li>Federal Transit Administration. <a href="https://data.transportation.gov/Public-Transit/2025-NTD-Annual-Data-Service-Data-and-Operating-Ex/npsm-38gk">NTD time series 2.1</a>, fares and unlinked passenger trips by mode. <span class="quiet">Zotero: fta2026ntd.</span></li>
+    </ul>
+  </div>
+</section>
+
+<footer class="end">
+  <a href="./"><i data-lucide="arrow-left"></i> Back to the map</a>
+</footer>
+
+</div>
+<script type="module" src="./src/doc.js"></script>
+</body>
+</html>

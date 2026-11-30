@@ -3,7 +3,11 @@ import "maplibre-gl/dist/maplibre-gl.css";
 // The bundler can't follow maplibre's import.meta.url worker lookup; ship the worker as an asset instead.
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs" with { type: "file" };
 maplibregl.setWorkerUrl(workerUrl);
-import { COUNTY, METRICS, PROFILES, R, baseline, compute, deriveCosts, metricValue } from "./model.js";
+import { COUNTY, METRICS, PROFILES, R, TO_2026, baseline, compute, convert, deriveCosts, metricValue } from "./model.js";
+import { BookOpen, Car, ExternalLink, House, RotateCcw, X, createIcons } from "lucide";
+
+const drawIcons = root => createIcons({ icons: { BookOpen, Car, ExternalLink, House, RotateCcw, X }, root });
+drawIcons(document);
 
 const COLORS = ["#f7f4e9", "#f1dfb8", "#e8c088", "#d9985f", "#c0703f", "#9c4b2a", "#6e2f1b"];
 const $ = id => document.getElementById(id);
@@ -11,7 +15,7 @@ const usd = v => "$" + Math.round(v).toLocaleString();
 const pct = v => v.toFixed(1) + "%";
 
 let features, costs, selected = null, state = null, hovered = null;
-let profile = 0, metric = "ht";
+let profile = 0, metric = "ht", incF = 1;
 const byId = new Map();
 
 // ---- Sidebar menu ----
@@ -24,7 +28,16 @@ $("profiles").innerHTML = PROFILES.map((p, i) => `
 $("metrics").innerHTML = Object.entries(METRICS).map(([k, m]) => `
   <label class="chip"><input type="radio" name="metric" value="${k}" ${k === metric ? "checked" : ""}><span>${m.label}</span></label>`).join("");
 $("profiles").addEventListener("change", e => { profile = +e.target.value; restyle(); if (selected) select(selected); });
-$("metrics").addEventListener("change", e => { metric = e.target.value; restyle(); });
+$("metrics").addEventListener("change", e => {
+  metric = e.target.value;
+  // Tract income is ACS data, not tied to a household profile.
+  for (const r of $("profiles").querySelectorAll("input")) r.disabled = metric === "mhi";
+  restyle(); if (selected) renderPanel();
+});
+$("year").addEventListener("change", e => {
+  setYear(e.target.value === "2026");
+  restyle(); if (selected) select(byId.get(selected.properties.geoid));
+});
 
 // ---- Map ----
 const map = new maplibregl.Map({
@@ -35,17 +48,22 @@ const map = new maplibregl.Map({
 map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right");
 const tip = new maplibregl.Popup({ closeButton: false, closeOnClick: false, className: "tip", offset: 14 });
 
-const tractName = f => {
-  const g = f.properties.geoid;
-  return `Tract ${+g.slice(5, 9)}${g.slice(9) === "00" ? "" : "." + g.slice(9)}, ${COUNTY[f.properties.county]} Co.`;
-};
+const placeName = ({ properties: p }) => `${p.town}, ${COUNTY[p.county]} Co.`;
+const tractNo = ({ properties: { geoid: g } }) => `Tract ${+g.slice(5, 9)}${g.slice(9) === "00" ? "" : "." + g.slice(9)}`;
 
 const [data] = await Promise.all([fetch("data/boston_lai_tracts.geojson").then(r => r.json()), map.once("load")]);
-features = data.features;
-for (const f of features) byId.set(f.properties.geoid, f);
-costs = deriveCosts(features);
-// LAI fixes each profile's income region-wide, so any tract shows it.
-PROFILES.forEach((_, i) => { $(`inc-${i}`).textContent = usd(features[0].properties.p[i][R.INC]); });
+const lai = { 2016: data.features, 2026: convert(data.features, TO_2026) };
+setYear(false);
+
+// Swap in tracts in LAI's dollars or estimated 2026 dollars; unit costs are re-derived from them.
+function setYear(is2026) {
+  features = lai[is2026 ? 2026 : 2016];
+  incF = is2026 ? TO_2026.inc : 1;
+  for (const f of features) byId.set(f.properties.geoid, f);
+  costs = deriveCosts(features);
+  // LAI fixes each profile's income region-wide, so any tract shows it.
+  PROFILES.forEach((_, i) => { $(`inc-${i}`).textContent = usd(features[0].properties.p[i][R.INC]); });
+}
 
 // Tracts go under the basemap's labels so place names stay readable.
 const beforeLabels = map.getStyle().layers.find(l => l.type === "symbol")?.id;
@@ -55,8 +73,19 @@ map.addLayer({ id: "fill", type: "fill", source: "tracts", paint: {
   "fill-opacity": ["case", ["boolean", ["feature-state", "hover"], false], 0.95, 0.78],
 } }, beforeLabels);
 map.addLayer({ id: "edges", type: "line", source: "tracts", paint: { "line-color": "#fff", "line-width": 0.5 } }, beforeLabels);
-map.addLayer({ id: "selected", type: "line", source: "tracts", filter: ["==", ["get", "geoid"], ""],
-  paint: { "line-color": "#1e2721", "line-width": 2.5 } }, beforeLabels);
+// Selection sits above everything (labels included); white halo keeps it visible on dark fills.
+const none = ["==", ["get", "geoid"], ""];
+const join = { "line-join": "round", "line-cap": "round" };
+map.addLayer({ id: "selected-halo", type: "line", source: "tracts", filter: none, layout: join,
+  paint: { "line-color": "#fff", "line-width": 6 } });
+map.addLayer({ id: "selected", type: "line", source: "tracts", filter: none, layout: join,
+  paint: { "line-color": "#1e2721", "line-width": 2.5 } });
+// Positron's "roads" source-layer (roads, rail, road names). Lines are lifted above the tract fill so they read when on.
+const roads = map.getStyle().layers.filter(l => l["source-layer"] === "roads");
+const showRoads = on => { for (const l of roads) map.setLayoutProperty(l.id, "visibility", on ? "visible" : "none"); };
+for (const l of roads) if (l.type === "line") map.moveLayer(l.id, beforeLabels);
+showRoads(false);
+$("roads").addEventListener("change", e => showRoads(e.target.checked));
 
 const bounds = new maplibregl.LngLatBounds();
 for (const f of features) {
@@ -64,6 +93,11 @@ for (const f of features) {
   for (const poly of polys) for (const pt of poly[0]) bounds.extend(pt);
 }
 map.fitBounds(bounds, { padding: 24, duration: 0 });
+// Keep the view near the region: pan limited to the data extent plus a margin, zoom out at most 1.5 levels past the fit.
+// Margin must cover the zoom-out: bounds 3x the extent ≈ 2^1.58, so maxBounds doesn't clamp before minZoom does.
+const [w, s, e, n] = bounds.toArray().flat(), dx = e - w, dy = n - s;
+map.setMaxBounds([[w - dx, s - dy], [e + dx, n + dy]]);
+map.setMinZoom(map.getZoom() - 1.5);
 
 const setHover = id => {
   if (hovered === id) return;
@@ -75,8 +109,9 @@ map.on("mousemove", "fill", e => {
   const f = byId.get(e.features[0].properties.geoid);
   setHover(f.properties.geoid);
   map.getCanvas().style.cursor = "pointer";
-  tip.setLngLat(e.lngLat).setHTML(`<b>${tractName(f)}</b><br>${METRICS[metric].long}:
-    <span class="num">${METRICS[metric].fmt(metricValue(f.properties.p[profile], metric))}</span>`).addTo(map);
+  const v = metricValue(f.properties, profile, metric);
+  tip.setLngLat(e.lngLat).setHTML(`<b>${placeName(f)}</b> <span class="sub">${tractNo(f)}</span><br>${METRICS[metric].long}:
+    <span class="num">${v === null ? "no data" : METRICS[metric].fmt(v)}</span>`).addTo(map);
 });
 map.on("mouseleave", "fill", () => { setHover(null); map.getCanvas().style.cursor = ""; tip.remove(); });
 map.on("click", "fill", e => select(byId.get(e.features[0].properties.geoid)));
@@ -88,19 +123,21 @@ restyle();
 function restyle() {
   const vals = [];
   for (const f of features) {
-    const v = metricValue(f.properties.p[profile], metric);
-    vals.push(v);
+    const v = metricValue(f.properties, profile, metric);
+    if (v !== null) vals.push(v);
     map.setFeatureState({ source: "tracts", id: f.properties.geoid }, { v });
   }
   vals.sort((a, b) => a - b);
   // step needs strictly increasing stops; ties (e.g. many 0-car tracts) collapse classes.
   const breaks = [...new Set([1, 2, 3, 4, 5, 6].map(k => vals[Math.floor(vals.length * k / 7)]))];
-  map.setPaintProperty("fill", "fill-color",
-    ["step", ["coalesce", ["feature-state", "v"], -Infinity], COLORS[0], ...breaks.flatMap((b, i) => [b, COLORS[i + 1]])]);
+  // Tracts without data (null state) are grey.
+  map.setPaintProperty("fill", "fill-color", ["case", ["!=", ["typeof", ["feature-state", "v"]], "number"], "#ccc",
+    ["step", ["feature-state", "v"], COLORS[0], ...breaks.flatMap((b, i) => [b, COLORS[i + 1]])]]);
 
   const m = METRICS[metric];
   const n = breaks.length;
-  $("legend").innerHTML = `<div class="legend-title">${m.long}</div>` +
+  const yr = incF !== 1 && !["autos", "vmt"].includes(metric) ? " · est. 2026 $" : "";
+  $("legend").innerHTML = `<div class="legend-title">${m.long}${yr}</div>` +
     `<div class="legend-bar">${COLORS.slice(0, n + 1).map(c => `<i style="background:${c}"></i>`).join("")}</div>` +
     `<div class="legend-ticks num">${breaks.map(b => `<span>${m.fmt(b)}</span>`).join("")}</div>`;
   $("legend").style.setProperty("--n", n + 1);
@@ -109,7 +146,7 @@ function restyle() {
 // ---- Detail panel ----
 function select(f) {
   selected = f;
-  map.setFilter("selected", ["==", ["get", "geoid"], f.properties.geoid]);
+  for (const id of ["selected-halo", "selected"]) map.setFilter(id, ["==", ["get", "geoid"], f.properties.geoid]);
   const row = f.properties.p[profile];
   const b = baseline(row);
   state = {
@@ -123,7 +160,7 @@ function select(f) {
 
 function close() {
   selected = state = null;
-  map.setFilter("selected", ["==", ["get", "geoid"], ""]);
+  for (const id of ["selected-halo", "selected"]) map.setFilter(id, none);
   $("panel").hidden = true;
 }
 
@@ -135,49 +172,56 @@ function slider(key, label, min, max, step) {
 }
 
 function renderPanel() {
-  const s = state, panel = $("panel");
+  const s = state, panel = $("panel"), has = k => METRICS[metric].show.includes(k);
+  const mhi = selected.properties.mhi, sliders = has("inc") || has("h") || has("t");
   panel.hidden = false;
   panel.innerHTML = `
     <header class="panel-head">
-      <div><h2>${tractName(selected)}</h2>
-        <div class="sub">GEOID ${selected.properties.geoid} · ${PROFILES[profile].name}</div></div>
-      <button class="icon" id="close" aria-label="Close panel">×</button>
+      <div><h2>${placeName(selected)}</h2>
+        <div class="sub">${tractNo(selected)} · GEOID ${selected.properties.geoid}${metric === "mhi" ? "" : " · " + PROFILES[profile].name}${incF !== 1 ? " · est. 2026 $" : ""}</div></div>
+      <button class="icon" id="close" aria-label="Close panel"><i data-lucide="x"></i></button>
     </header>
     <div id="bars"></div>
-    <div class="card"><h3>Household</h3>
-      ${slider("inc", "Income, $/yr", 5000, Math.max(250000, s.base.inc * 2), 1000)}
-      ${slider("hmo", "Housing cost, $/month", 0, Math.max(6000, Math.ceil(s.hmo * 2 / 100) * 100), 25)}
-    </div>
-    <div class="card"><h3>Travel</h3>
+    ${metric === "mhi" ? `<div class="card"><h3><i data-lucide="house"></i> Tract income</h3>
+      <p class="sub">Median household income (ACS): <b class="num">${mhi > 0 ? usd(mhi) : "no data"}</b></p></div>` : ""}
+    ${has("inc") || has("h") ? `<div class="card"><h3><i data-lucide="house"></i> Household</h3>
+      ${has("inc") ? slider("inc", "Income, $/yr", 5000, Math.max(250000, s.base.inc * 2), 1000) : ""}
+      ${has("h") ? slider("hmo", "Housing cost, $/month", 0, Math.max(6000, Math.ceil(s.hmo * 2 / 100) * 100), 25) : ""}
+    </div>` : ""}
+    ${has("t") ? `<div class="card"><h3><i data-lucide="car"></i> Travel</h3>
       ${slider("autos", "Cars per household", 0, 4, 0.05)}
       ${slider("vmt", "Miles driven per household, /yr", 0, 60000, 250)}
       <label class="toggle"><input type="checkbox" id="link" ${s.link ? "checked" : ""} ${s.milesPerCar === null ? "disabled" : ""}>
         Keep miles per car fixed when cars change</label>
       ${slider("trips", "Transit trips per household, /yr", 0, Math.max(1500, Math.ceil(s.trips * 2 / 100) * 100), 10)}
-    </div>
-    <button class="btn" id="reset">Reset to model values</button>
+    </div>` : ""}
+    ${sliders ? `<button class="btn" id="reset"><i data-lucide="rotate-ccw"></i> Reset to model values</button>` : ""}
     <div id="table"></div>
-    <p class="note">T = cars × cost per car + miles × cost per mile + transit trips × cost per trip.
-      Costs per car and per mile follow LAI's income bins; cost per trip is this tract's modeled average.
-      Sliders change a household's behavior in this place; they do not predict what policy would cause.</p>`;
+    ${sliders ? `<p class="note">${has("t") ? `T = cars × cost per car + miles × cost per mile + transit trips × cost per trip.
+      Costs per car and per mile follow LAI's income bins; cost per trip is this tract's modeled average.` : ""}
+      Sliders change a household's behavior in this place; they do not predict what policy would cause.
+      <a href="methodology.html#browser">How this is computed</a></p>` : ""}`;
+  drawIcons(panel);
   for (const k of ["inc", "hmo", "autos", "vmt", "trips"]) {
-    $(k).addEventListener("input", e => {
+    $(k)?.addEventListener("input", e => {
       s[k] = +e.target.value;
       if (k === "autos" && s.link && s.milesPerCar !== null) s.vmt = s.autos * s.milesPerCar;
       if (k === "vmt" && s.autos > 0) s.milesPerCar = s.vmt / s.autos;
       update();
     });
   }
-  $("link").addEventListener("change", e => { s.link = e.target.checked; });
-  $("reset").addEventListener("click", () => select(selected));
+  $("link")?.addEventListener("change", e => { s.link = e.target.checked; });
+  $("reset")?.addEventListener("click", () => select(selected));
   $("close").addEventListener("click", close);
   update();
 }
 
 function update() {
-  const s = state, r = compute(s, costs.binCost);
-  const b = compute({ ...s, inc: s.base.inc, hmo: s.base.h / 12, autos: s.base.autos, vmt: s.base.vmt, trips: s.base.trips }, costs.binCost);
+  const s = state, r = compute(s, costs.binCost, incF);
+  const b = compute({ ...s, inc: s.base.inc, hmo: s.base.h / 12, autos: s.base.autos, vmt: s.base.vmt, trips: s.base.trips }, costs.binCost, incF);
+  const has = k => METRICS[metric].show.includes(k), H = has("h"), T = has("t");
   const show = (k, txt, baseTxt, changed) => {
+    if (!$(k)) return;
     $(k).value = s[k];
     const v = $(k + "-v");
     v.textContent = txt;
@@ -190,33 +234,33 @@ function update() {
   show("vmt", Math.round(s.vmt).toLocaleString(), Math.round(s.base.vmt).toLocaleString(), Math.abs(s.vmt - s.base.vmt) >= 1);
   show("trips", Math.round(s.trips).toLocaleString(), Math.round(s.base.trips).toLocaleString(), Math.abs(s.trips - s.base.trips) >= 1);
 
+  // Share of income spent on the parts this metric covers; benchmarks are CNT's 45% H+T, 30% H, 15% T.
+  const part = x => (H ? x.h : 0) + (T ? x.t : 0);
+  const bench = H && T ? 45 : H ? 30 : 15, what = H && T ? "H+T" : H ? "housing" : "transportation";
   const bar = (x, label) => {
-    const share = (x.h + x.t) / x.inc * 100;
+    const share = part(x) / x.inc * 100;
     const scale = Math.max(100, share + 5);  // % of income at the bar's right edge
     const w = v => v / x.inc * 100 / scale * 100;
     let left = 0;
     const seg = (v, cls) => { const html = `<span class="${cls}" style="left:${left}%;width:${w(v)}%"></span>`; left += w(v); return html; };
-    return `<div class="bar-label"><span>${label}</span><b class="num ${share >= 45 ? "over" : ""}">${pct(share)}</b></div>
-      <div class="bar">${seg(x.h, "house")}${seg(x.own, "own")}${seg(x.drive, "drive")}${seg(x.transit, "transit")}
-      <span class="tick" style="left:${45 / scale * 100}%"><b>45%</b></span><span class="tick" style="left:${100 / scale * 100}%"><b>100%</b></span></div>`;
+    return `<div class="bar-label"><span>${label}</span><b class="num ${share >= bench ? "over" : ""}">${pct(share)}</b></div>
+      <div class="bar">${H ? seg(x.h, "house") : ""}${T && H ? seg(x.t, "trans") : T ? seg(x.own, "own") + seg(x.drive, "drive") + seg(x.transit, "transit") : ""}
+      <span class="tick" style="left:${bench / scale * 100}%"><b>${bench}%</b></span><span class="tick" style="left:${100 / scale * 100}%"><b>100%</b></span></div>`;
   };
-  $("bars").innerHTML = `<div class="bars">${bar(b, "Model")}${bar(r, "Your scenario")}
-    <div class="keys"><span><i class="house"></i>Housing</span><span><i class="own"></i>Owning cars</span><span><i class="drive"></i>Driving</span><span><i class="transit"></i>Transit</span></div>
-    <div class="sub">Share of income spent on H+T</div></div>`;
+  $("bars").innerHTML = !has("pct") ? "" : `<div class="bars">${bar(b, "Model")}${bar(r, "Your scenario")}
+    <div class="keys">${H ? `<span><i class="house"></i>Housing</span>` : ""}${T && H ? `<span><i class="trans"></i>Transportation</span>` : T ? `<span><i class="own"></i>Owning cars</span><span><i class="drive"></i>Driving</span><span><i class="transit"></i>Transit</span>` : ""}</div>
+    <div class="sub">Share of income spent on ${what}</div></div>`;
 
   const row = (name, bv, sv, f = usd) => `<tr><td>${name}</td><td class="num">${f(bv)}</td><td class="num">${f(sv)}</td>
     <td class="num ${Math.abs(sv - bv) < 0.5 ? "" : sv > bv ? "up" : "down"}">${sv - bv >= 0 ? "+" : "−"}${f(Math.abs(sv - bv))}</td></tr>`;
-  $("table").innerHTML = `<table>
+  $("table").innerHTML = !H && !T ? "" : `<table>
     <thead><tr><th>Per year</th><th>Model</th><th>Scenario</th><th>Change</th></tr></thead>
     <tbody>
-    ${row("Housing", b.h, r.h)}
-    ${row("Owning cars", b.own, r.own)}
-    ${row("Driving", b.drive, r.drive)}
-    ${row("Transit", b.transit, r.transit)}
-    <tr class="sum"><td colspan="4"></td></tr>
-    ${row("Transportation (T)", b.t, r.t)}
-    ${row("H + T", b.h + b.t, r.h + r.t)}
-    ${row("H + T, % of income", (b.h + b.t) / b.inc * 100, (r.h + r.t) / r.inc * 100, pct)}
+    ${H ? row("Housing", b.h, r.h) : ""}
+    ${T ? row("Owning cars", b.own, r.own) + row("Driving", b.drive, r.drive) + row("Transit", b.transit, r.transit) +
+      `<tr class="sum"><td colspan="4"></td></tr>` + row("Transportation (T)", b.t, r.t) : ""}
+    ${H && T ? row("H + T", b.h + b.t, r.h + r.t) : ""}
+    ${has("pct") ? row(`${H && T ? "H + T" : H ? "Housing" : "T"}, % of income`, part(b) / b.inc * 100, part(r) / r.inc * 100, pct) : ""}
     </tbody></table>
-    <div class="sub">Unit costs: ${usd(r.c.auto)} per car per year · $${r.c.mile.toFixed(3)} per mile · $${s.tripCost.toFixed(2)} per transit trip</div>`;
+    ${T ? `<div class="sub">Unit costs: ${usd(r.c.auto)} per car per year · $${r.c.mile.toFixed(3)} per mile · $${s.tripCost.toFixed(2)} per transit trip</div>` : ""}`;
 }

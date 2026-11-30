@@ -17,12 +17,15 @@ export const COUNTY = { "009": "Essex", "017": "Middlesex", "021": "Norfolk", "0
 // Row layout written by fetch_lai.py.
 export const R = { INC: 0, HMO: 1, AUTOS: 2, VMT: 3, TRIPS: 4, CAUTO: 5, CVMT: 6, CTRANSIT: 7, BIN: 8 };
 
+// show: which detail-panel parts each metric needs: inc(ome), h(ousing), t(ransportation), pct (share of income).
+// Income stays with T metrics because it sets the per-car and per-mile cost bins.
 export const METRICS = {
-  ht: { label: "H+T", long: "Housing + transportation, % of income", fmt: v => v.toFixed(0) + "%" },
-  h: { label: "Housing", long: "Housing, % of income", fmt: v => v.toFixed(0) + "%" },
-  t: { label: "Transportation", long: "Transportation, % of income", fmt: v => v.toFixed(0) + "%" },
-  autos: { label: "Cars", long: "Cars per household", fmt: v => v.toFixed(2) },
-  vmt: { label: "Miles driven", long: "Miles driven per household, per year", fmt: v => (v / 1000).toFixed(1) + "k" },
+  ht: { label: "H+T", long: "Housing + transportation, % of income", fmt: v => v.toFixed(0) + "%", show: ["inc", "h", "t", "pct"] },
+  h: { label: "Housing", long: "Housing, % of income", fmt: v => v.toFixed(0) + "%", show: ["inc", "h", "pct"] },
+  t: { label: "Transportation", long: "Transportation, % of income", fmt: v => v.toFixed(0) + "%", show: ["inc", "t", "pct"] },
+  mhi: { label: "Income", long: "Tract median household income (ACS; same for every household type)", fmt: v => "$" + Math.round(v / 1000) + "k", show: [] },
+  autos: { label: "Cars", long: "Cars per household", fmt: v => v.toFixed(2), show: ["inc", "t"] },
+  vmt: { label: "Miles driven", long: "Miles driven per household, per year", fmt: v => (v / 1000).toFixed(1) + "k", show: ["inc", "t"] },
 };
 
 // LAI v3 auto-cost income groups: <$20k, 20-40k, 40-60k, 60-100k, $100k+ (methodology Table 13), stated in
@@ -38,8 +41,10 @@ export function baseline(row) {
   return { inc: row[R.INC], h: row[R.HMO] * 12, t, autos: row[R.AUTOS], vmt: row[R.VMT] };
 }
 
-export function metricValue(row, key) {
-  const b = baseline(row);
+// Value of a map metric for tract properties `props` and profile index `i`; null when the tract has no data.
+export function metricValue(props, i, key) {
+  if (key === "mhi") return props.mhi > 0 ? props.mhi : null;
+  const b = baseline(props.p[i]);
   switch (key) {
     case "ht": return (b.h + b.t) / b.inc * 100;
     case "t": return b.t / b.inc * 100;
@@ -70,9 +75,45 @@ export function deriveCosts(features) {
 }
 
 // s: { inc, hmo, autos, vmt, trips, tripCost }; T = cars × $/car + miles × $/mile + trips × $/trip.
-export function compute(s, binCost) {
-  const c = binCost[binOf(s.inc)];
+// incF: dollars per LAI dollar of income, so the car-cost group is chosen on LAI-dollar income.
+export function compute(s, binCost, incF = 1) {
+  const c = binCost[binOf(s.inc / incF)];
   const own = s.autos * c.auto, drive = s.vmt * c.mile, transit = s.trips * s.tripCost;
   const h = s.hmo * 12;
   return { c, own, drive, transit, h, t: own + drive + transit, inc: s.inc };
+}
+
+// Estimated 2026 prices relative to LAI's dollars. Sources and arithmetic: methodology.html#y2026.
+export const TO_2026 = {
+  inc: 1.569,       // ACS metro median household income, 2012-16 5-yr -> 2025 1-yr, × Boston CPI-U 2025 -> 2026
+  rent: 1.807,      // ACS metro median gross rent, same years, × Boston CPI rent of primary residence
+  own: 1.399,       // ACS metro median selected monthly owner costs, same years, × Boston CPI-U
+  vehicle: 1.243,   // CPI new and used motor vehicles, 2016 -> 2026
+  finance: 2.223,   // vehicle factor × 60-month new-car loan rate, 4.14% -> 7.40%
+  insurance: 1.795, // CPI motor vehicle insurance, 2016 -> 2026
+  gas: 3.817,       // EIA New England regular gasoline, $/gallon, Jan-Oct 2026
+  maint: 1.716,     // CPI motor vehicle maintenance and repair, 2014 -> 2026
+  fare: 1.071,      // NTD Boston-area fares per unlinked trip, 2015 -> 2025
+};
+
+// LAI methodology Table 13, per car per year by car-cost group: service flow (depreciation), finance, fixed ownership.
+const CAR = [[2396, 73, 657.3], [2478, 133, 732], [2586, 182, 755.6], [2727, 211, 758.6], [3139, 201, 836.6]];
+const MPG = 21.6, LAI_GAS = 3.745; // LAI's per-mile fuel cost: 2014 Boston-region gas price ÷ national mpg
+
+// Tracts with every dollar value restated by factors f; cars, miles and trips are unchanged.
+export function convert(features, f) {
+  const car = CAR.map(([sf, fin, fix]) => (sf * f.vehicle + fin * f.finance + fix * f.insurance) / (sf + fin + fix));
+  return features.map(({ type, geometry, properties: p }) => ({ type, geometry, properties: { ...p,
+    mhi: p.mhi && p.mhi * f.inc,
+    p: p.p.map((row, i) => {
+      const r = row.slice(), renter = p.rent * p.hr[i]; // LAI's H = renter share × renter H + owner share × owner H
+      r[R.INC] *= f.inc;
+      r[R.HMO] = renter * f.rent + (row[R.HMO] - renter) * f.own;
+      r[R.CAUTO] *= car[row[R.BIN] - 1];
+      // Per mile = fuel + upkeep: reprice fuel at the new gas price, inflate the rest.
+      if (row[R.VMT] > 0) r[R.CVMT] = row[R.VMT] * (f.gas / MPG + (row[R.CVMT] / row[R.VMT] - LAI_GAS / MPG) * f.maint);
+      r[R.CTRANSIT] *= f.fare;
+      return r;
+    }),
+  } }));
 }

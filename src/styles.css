@@ -34,6 +34,8 @@ h1, h2, h3 { margin: 0; }
 .opt:has(input:checked) { background: var(--accent-soft); border-color: var(--accent); }
 .opt:has(input:checked) b { font-weight: 600; }
 .opt:has(input:focus-visible), .chip:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+.opt:has(input:disabled) { opacity: .4; cursor: not-allowed; }
+.opt:has(input:disabled):hover { background: none; border-color: transparent; }
 
 .chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .chip span { display: inline-block; padding: 5px 12px; border: 1px solid var(--rule); border-radius: 999px; background: #fff; cursor: pointer; font-size: 13px; transition: background .12s, color .12s; }
@@ -45,6 +47,8 @@ h1, h2, h3 { margin: 0; }
 .legend-ticks { display: grid; grid-template-columns: repeat(var(--n), 1fr); font-size: 11px; color: var(--sub); margin-top: 3px; }
 .legend-ticks span { transform: translateX(50%); text-align: center; }
 .source { margin-top: auto; font-size: 11.5px; color: var(--sub); }
+.doc-link { display: block; margin-bottom: 6px; font-size: 13px; font-weight: 600; text-decoration: none; }
+.doc-link:hover { text-decoration: underline; }
 
 /* ---- Map chrome ---- */
 .tip .maplibregl-popup-content { font: 12.5px/1.4 "IBM Plex Sans", sans-serif; padding: 7px 10px; border-radius: 6px; box-shadow: var(--shadow); }
@@ -57,7 +61,9 @@ h1, h2, h3 { margin: 0; }
 #panel[hidden] { display: none; }
 .panel-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
 .panel-head h2 { font-size: 17px; }
-.icon { font: 22px/1 sans-serif; width: 30px; height: 30px; border: 0; border-radius: 6px; background: none; color: var(--sub); cursor: pointer; }
+.icon { display: grid; place-items: center; width: 30px; height: 30px; border: 0; border-radius: 6px; background: none; color: var(--sub); cursor: pointer; }
+.icon .lucide { width: 18px; height: 18px; }
+.lucide { width: 1em; height: 1em; vertical-align: -0.125em; }
 .icon:hover { background: var(--rule); color: var(--ink); }
 
 .bars { margin: 14px 0; padding: 12px 14px 10px; background: var(--card); border-radius: var(--radius); box-shadow: var(--shadow); }
@@ -67,7 +73,7 @@ h1, h2, h3 { margin: 0; }
 .bar span { position: absolute; top: 0; bottom: 0; }
 .bar .tick { width: 0; border-left: 2px dashed var(--ink); top: -3px; bottom: -3px; }
 .bar .tick b { position: absolute; top: 25px; left: -13px; font-size: 10.5px; font-weight: 400; color: var(--sub); }
-.house { background: var(--house); } .own { background: var(--own); } .drive { background: var(--drive); } .transit { background: var(--transit); }
+.house { background: var(--house); } .own, .trans { background: var(--own); } .drive { background: var(--drive); } .transit { background: var(--transit); }
 .keys { display: flex; gap: 12px; flex-wrap: wrap; font-size: 12px; margin-bottom: 4px; }
 .keys i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; }
 
@@ -80,6 +86,12 @@ h1, h2, h3 { margin: 0; }
 .changed { color: var(--up); font-weight: 600; }
 .toggle { display: flex; gap: 6px; align-items: center; font-size: 12.5px; color: var(--sub); }
 .toggle input { accent-color: var(--accent); }
+.map-toggle { position: absolute; z-index: 2; left: 12px; top: 12px; padding: 7px 10px; color: var(--ink, inherit); background: #fffffff0; border-radius: var(--radius); box-shadow: var(--shadow); cursor: pointer; }
+.map-toggle input { appearance: none; position: relative; flex: none; width: 28px; height: 16px; margin: 0; border-radius: 8px; background: #cfcabd; cursor: pointer; transition: background 0.15s; }
+.map-toggle input::after { content: ""; position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px #0003; transition: transform 0.15s; }
+.map-toggle input:checked { background: var(--accent); }
+.map-toggle input:checked::after { transform: translateX(12px); }
+.map-toggle input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 .btn { font: inherit; font-weight: 500; padding: 7px 14px; border: 1px solid var(--ink); border-radius: 6px; background: #fff; cursor: pointer; }
 .btn:hover { background: var(--ink); color: #fff; }
