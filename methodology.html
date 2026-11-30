@@ -523,7 +523,7 @@ other costs    ACS 2020–24 median monthly costs for owners without a mortgage 
 </section>
 
 <section class="sec" id="findings">
-  <header><span class="no">7</span><h2>Findings</h2><p>What the two 2026 views show. Numbers are medians across tracts for the median-income family unless noted; full table in <a href="#y2026">section 5</a>.</p></header>
+  <header><span class="no">7</span><h2>Findings</h2><p>What the two 2026 views show, and why Gateway Cities look lighter on the Transportation map. Numbers are medians across tracts for the median-income family unless noted; full table in <a href="#y2026">section 5</a>.</p></header>
   <div class="body">
     <h3>Current residents: suburbs gained, the core lost</h3>
     <p>In the residents view, housing's share of income falls 1.9 points in owner-heavy tracts and rises 2.7 points in renter-heavy ones. Renter costs rose 81% and owner costs 45%, against 57% income growth, and the town-level ACS data show the same split. Suburban owners, many with mortgages from years of low rates, gained ground on their incomes; core renters lost it. This describes people who stayed put, not whether a household could move in.</p>
@@ -532,6 +532,29 @@ other costs    ACS 2020–24 median monthly costs for owners without a mortgage 
     <p><b>The gap between the two views is the policy story.</b> The suburbs look cheaper only for people who already own there.</p>
     <h3>Transportation's share fell, on paper</h3>
     <p>In both views T's share of income falls for every household, from 18.9% to 15.8% for the median-income family, because incomes grew 57% while car costs grew about 40%, per-mile costs about 20% and fares 7%. That is a price effect only. Car ownership, driving and transit use are still LAI's 2012–16 predictions, so remote work and lower post-2020 transit ridership are not in it, and their net effect on T is unknown: less commuting cuts driving, but riders leaving transit may own and drive more.</p>
+    <h3>Gateway Cities: lighter on Transportation, from place in the model</h3>
+    <p>Gateway City tracts, those whose town is on the map's Gateway Cities layer, show up lighter than their surroundings on the Transportation map in LAI's 2016 dollars. The gap is modeled, not observed spending, and the equal-count color classes shape how strong it looks. It comes from fewer modeled cars and miles; higher modeled transit spending offsets only a small part of the car-and-mile savings. The broad pattern holds for all eight households, though class counts shift between them.</p>
+    <div class="table-scroll"><table>
+      <thead><tr><th>Region</th><th>Tracts</th><th class="r">T, % of income</th><th class="r">T, $/yr</th><th class="r">Cars</th><th class="r">Miles/yr</th><th class="r">Transit trips</th></tr></thead>
+      <tbody class="num">
+        <tr><th rowspan="2">Greater Boston</th><td>Gateway, 187</td><td class="r">17.4%</td><td class="r">$13,528</td><td class="r">1.93</td><td class="r">23,031</td><td class="r">386</td></tr>
+        <tr><td>Other, 717</td><td class="r">19.4%</td><td class="r">$15,088</td><td class="r">2.15</td><td class="r">26,660</td><td class="r">305</td></tr>
+        <tr><th rowspan="2">Worcester</th><td>Gateway, 62</td><td class="r">21.3%</td><td class="r">$14,020</td><td class="r">2.03</td><td class="r">25,694</td><td class="r">128</td></tr>
+        <tr><td>Other, 109</td><td class="r">25.3%</td><td class="r">$16,716</td><td class="r">2.38</td><td class="r">32,139</td><td class="r">58</td></tr>
+        <tr><th rowspan="2">Bristol Co.</th><td>Gateway, 75</td><td class="r">22.8%</td><td class="r">$13,396</td><td class="r">1.93</td><td class="r">24,549</td><td class="r">238</td></tr>
+        <tr><td>Other, 50</td><td class="r">28.3%</td><td class="r">$16,611</td><td class="r">2.37</td><td class="r">32,097</td><td class="r">92</td></tr>
+        <tr><th rowspan="2">Springfield</th><td>Gateway, 68</td><td class="r">25.7%</td><td class="r">$13,794</td><td class="r">2.02</td><td class="r">24,759</td><td class="r">158</td></tr>
+        <tr><td>Other, 70</td><td class="r">30.2%</td><td class="r">$16,211</td><td class="r">2.31</td><td class="r">31,128</td><td class="r">77</td></tr>
+        <tr><th rowspan="2">Berkshires</th><td>Gateway, 11</td><td class="r">29.3%</td><td class="r">$15,305</td><td class="r">2.19</td><td class="r">29,316</td><td class="r">130</td></tr>
+        <tr><td>Other, 28</td><td class="r">32.8%</td><td class="r">$17,127</td><td class="r">2.42</td><td class="r">33,414</td><td class="r">59</td></tr>
+        <tr><th rowspan="2">Cape Cod</th><td>Gateway, 11</td><td class="r">26.0%</td><td class="r">$17,023</td><td class="r">2.44</td><td class="r">32,662</td><td class="r">160</td></tr>
+        <tr><td>Other, 45</td><td class="r">26.1%</td><td class="r">$17,094</td><td class="r">2.42</td><td class="r">33,248</td><td class="r">228</td></tr>
+      </tbody>
+      <caption>Median-income family, LAI's 2016 dollars. A tract counts as Gateway when the town holding its internal point is a Gateway City, so edge tracts can be misassigned. Barnstable, the Cape's Gateway City, models like the rest of the Cape.</caption>
+    </table></div>
+    <p><b>Why the model gives them fewer cars.</b> Per-car and per-mile costs are fixed for each household, so tract-to-tract differences in T come from modeled cars, miles and trips. With the household's income, size and commuters held fixed, those vary with the tract's place inputs and with the other tenure's observed values (<a href="#lai">section 3</a>). The car equations weigh single-family share (+0.262 for owners), block density (−0.190), retail job access (−0.190), job access (−0.12 to −0.15) and households per acre (−0.13 to −0.09). Gateway Cities' multifamily housing, small blocks and walkable downtowns plausibly push each of these toward fewer cars, but the downloaded data do not carry these inputs, so which one drives the gap is not established. LAI has no transit-service input, so these associations cannot isolate the effect of bus or rail service.</p>
+    <p><b>Why the gap is smaller around Boston.</b> The car gap runs from 0.22 in Greater Boston to 0.44 in Bristol County, depending on the comparison. Greater Boston's other tracts include Boston, Cambridge and Somerville, which model about 1.5 cars and hold 124 of the 133 tracts in the lightest class; there, Gateway tracts sit mostly in the second and third of seven classes. Inner-ring cities (Chelsea 14.7%, Everett 15.4%) sit next to the core, while Brockton (19.4%) and Haverhill (19.8%) match Newton (18.9%). Outside Greater Boston, the Gateway City is usually the light center of its region.</p>
+    <p><b>Not the same as Housing.</b> On the Housing map the same tracts are only slightly lighter (26% vs 27% of income in Greater Boston), and the seven classes span about 25% to 29%, so the color difference overstates it. Both maps hold the household fixed: residents' own incomes are about 40% lower ($53k vs $88k tract median), so these maps do not describe what residents pay.</p>
     <h3>What to cite</h3>
     <ul>
       <li><b>Cite medians, not counts of tracts over 45%, when the median sits near the line.</b> The median-income family's 2016 median sat just above it, so a 3-point move in the residents view drops its share of tracts at 45% or more from 58% to 20%. That is a threshold effect, not evidence that Boston became affordable. The moving-in counts are far from the line and less fragile.</li>

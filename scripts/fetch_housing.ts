@@ -1,5 +1,5 @@
 /**
- * Per-tract housing factors for the two 2026 views. Writes viz/data/housing_2026.json: `bun viz/fetch_housing.ts`.
+ * Per-tract housing factors for the two 2026 views. Writes data/housing_2026.json: `bun scripts/fetch_housing.ts`.
  *
  * residents[geoid] = [rent, own]: how much faster (>1) or slower (<1) the tract's ACS median gross rent and
  *   with-mortgage owner costs grew than the metro's, from LAI's own 2012–16 tract inputs to ACS 2020–24.
@@ -16,11 +16,12 @@
  * Geography: LAI uses 2010 tracts; ACS 2020–24 and ZCTAs use 2020 ones. 2020 tracts map to 2010 tracts by
  * land-area share × housing units; zips map to 2020 tracts by land-area share.
  */
-import { AREA, LAYER, arcgis } from "./fetch_lai.ts";
-import { BOSTON } from "./src/model.js";
+import { BOSTON } from "../src/model.js";
+import { AREA, DATA, LAYER, arcgis, round4 } from "./lib.ts";
 
-const OUT = `${import.meta.dir}/data/housing_2026.json`;
-const ACS = (t: string) => `https://www2.census.gov/programs-surveys/acs/summary_file/2024/table-based-SF/data/5YRData/acsdt5y2024-${t}.dat`;
+const OUT = DATA("housing_2026.json");
+const ACS = (t: string) =>
+  `https://www2.census.gov/programs-surveys/acs/summary_file/2024/table-based-SF/data/5YRData/acsdt5y2024-${t}.dat`;
 const REL = "https://www2.census.gov/geo/docs/maps-data/data/rel2020";
 const ZILLOW = "https://files.zillowstatic.com/research/public_csvs";
 const FRED = (id: string) => `https://fred.stlouisfed.org/graph/fredgraph.csv?id=${id}&cosd=2015-01-01`;
@@ -35,7 +36,6 @@ const text = async (url: string) => {
 const avg = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null);
 const median = (xs: number[]) => xs.slice().sort((a, b) => a - b)[xs.length >> 1];
 const quantile = (xs: number[], q: number) => xs.slice().sort((a, b) => a - b)[Math.floor(q * (xs.length - 1))];
-const round4 = (v: number) => +v.toFixed(4);
 
 /** ACS table-based summary file: GEO_ID -> column -> value; negative codes (suppressed, top/bottom-coded flags) -> null. */
 async function acs(table: string, keep: (geo: string) => boolean) {
@@ -54,12 +54,26 @@ async function acs(table: string, keep: (geo: string) => boolean) {
 async function rel(url: string, keep: (row: Record<string, string>) => boolean) {
   const [head, ...lines] = (await text(url)).replace(/^\uFEFF/, "").split("\n");
   const cols = head.trim().split("|");
-  return lines.filter(Boolean).map(l => Object.fromEntries(l.trim().split("|").map((v, i) => [cols[i], v]))).filter(keep);
+  return lines
+    .filter(Boolean)
+    .map(l =>
+      Object.fromEntries(
+        l
+          .trim()
+          .split("|")
+          .map((v, i) => [cols[i], v]),
+      ),
+    )
+    .filter(keep);
 }
 
 /** Yearly average of a monthly FRED series, skipping blank months; 2026 is year to date. */
 async function fredYear(id: string, year: string) {
-  const rows = (await text(FRED(id))).trim().split("\n").slice(1).map(l => l.split(","));
+  const rows = (await text(FRED(id)))
+    .trim()
+    .split("\n")
+    .slice(1)
+    .map(l => l.split(","));
   return avg(rows.filter(([d, v]) => d.startsWith(year) && v).map(([, v]) => +v))!;
 }
 
@@ -82,20 +96,30 @@ const inMA = (geo: string) => geo.startsWith("1400000US25") || geo === "310M700U
 
 const [lai, b25064, b25058, b25088, b25001, t20t10, z20, zori, zhvi, rate15, rate26, cpi15, cpi24, cpi26] = await Promise.all([
   arcgis<{ GEOID: string; median_gross_rent: Num; median_smoc_mortgage: Num }>(LAYER, {
-    where: `${AREA} AND area_stfid = ${BOSTON}`, outFields: "GEOID,median_gross_rent,median_smoc_mortgage", returnGeometry: "false", orderByFields: "GEOID",
+    where: `${AREA} AND area_stfid = ${BOSTON}`,
+    outFields: "GEOID,median_gross_rent,median_smoc_mortgage",
+    returnGeometry: "false",
+    orderByFields: "GEOID",
   }),
   acs("b25064", inMA), // median gross rent
   acs("b25058", inMA), // median contract rent
   acs("b25088", inMA), // median selected monthly owner costs: E002 with mortgage, E003 without
   acs("b25001", inMA), // housing units
   rel(`${REL}/tract/tab20_tract20_tract10_natl.txt`, r => r.GEOID_TRACT_20.startsWith("25") && +r.AREALAND_PART > 0),
-  rel(`${REL}/zcta520/tab20_zcta520_tract20_natl.txt`, r => r.GEOID_TRACT_20.startsWith("25") && !!r.GEOID_ZCTA5_20 && +r.AREALAND_PART > 0),
+  rel(
+    `${REL}/zcta520/tab20_zcta520_tract20_natl.txt`,
+    r => r.GEOID_TRACT_20.startsWith("25") && !!r.GEOID_ZCTA5_20 && +r.AREALAND_PART > 0,
+  ),
   zillow("zori/Zip_zori_uc_sfrcondomfr_sm_month.csv"),
   zillow("zhvi/Zip_zhvi_uc_sfrcondo_tier_0.33_0.67_sm_sa_month.csv"),
-  fredYear("MORTGAGE30US", "2015"), fredYear("MORTGAGE30US", "2026"),
-  fredYear("CUURA103SA0", "2015"), fredYear("CUURA103SA0", "2024"), fredYear("CUURA103SA0", "2026"),
+  fredYear("MORTGAGE30US", "2015"),
+  fredYear("MORTGAGE30US", "2026"),
+  fredYear("CUURA103SA0", "2015"),
+  fredYear("CUURA103SA0", "2024"),
+  fredYear("CUURA103SA0", "2026"),
 ]);
-const val = (m: Map<string, Record<string, Num>>, col: string) => // "1400000US25025000101" -> "25025000101"
+const val = (m: Map<string, Record<string, Num>>, col: string) =>
+  // "1400000US25025000101" -> "25025000101"
   new Map([...m].filter(([g]) => g.startsWith("1400000US")).map(([g, r]) => [g.slice(9), r[col]]));
 const hu = val(b25001, "B25001_E001");
 
@@ -111,25 +135,45 @@ function blend(parts: { from: string; to: string; w: number }[], v: Map<string, 
   return new Map([...sum].map(([k, [a, b]]) => [k, a / b]));
 }
 const to2010 = (v: Map<string, Num>) =>
-  blend(t20t10.map(r => ({ from: r.GEOID_TRACT_20, to: r.GEOID_TRACT_10, w: (+r.AREALAND_PART / +r.AREALAND_TRACT_20) * (hu.get(r.GEOID_TRACT_20) ?? 0) })), v);
+  blend(
+    t20t10.map(r => ({
+      from: r.GEOID_TRACT_20,
+      to: r.GEOID_TRACT_10,
+      w: (+r.AREALAND_PART / +r.AREALAND_TRACT_20) * (hu.get(r.GEOID_TRACT_20) ?? 0),
+    })),
+    v,
+  );
 const zipTo2020 = (v: Map<string, Num>) =>
-  blend(z20.map(r => ({ from: r.GEOID_ZCTA5_20, to: r.GEOID_TRACT_20, w: +r.AREALAND_PART })), v);
+  blend(
+    z20.map(r => ({ from: r.GEOID_ZCTA5_20, to: r.GEOID_TRACT_20, w: +r.AREALAND_PART })),
+    v,
+  );
 
 // ---- Current residents: tract growth relative to metro growth ----
-const metro = b25064.get("310M700US14460")!, metroOwn = b25088.get("310M700US14460")!;
-const metroRent = metro.B25064_E001! / METRO_2016.rent, metroOwnG = metroOwn.B25088_E002! / METRO_2016.own;
-const rent24 = to2010(val(b25064, "B25064_E001")), own24 = to2010(val(b25088, "B25088_E002"));
+const metro = b25064.get("310M700US14460")!,
+  metroOwn = b25088.get("310M700US14460")!;
+const metroRent = metro.B25064_E001! / METRO_2016.rent,
+  metroOwnG = metroOwn.B25088_E002! / METRO_2016.own;
+const rent24 = to2010(val(b25064, "B25064_E001")),
+  own24 = to2010(val(b25088, "B25088_E002"));
 
 // ---- Moving in: asking rent level; growth in the cost of buying the typical home ----
-const pmt = (price: number, rate: number) => { const r = rate / 1200; return (0.8 * price * r) / (1 - (1 + r) ** -360); };
-const gross24 = val(b25064, "B25064_E001"), contract24 = val(b25058, "B25058_E001");
+const pmt = (price: number, rate: number) => {
+  const r = rate / 1200;
+  return (0.8 * price * r) / (1 - (1 + r) ** -360);
+};
+const gross24 = val(b25064, "B25064_E001"),
+  contract24 = val(b25058, "B25058_E001");
 const utils = [...gross24].flatMap(([t, g]) => (g != null && contract24.get(t) != null ? [g - contract24.get(t)!] : []));
 const zori26 = zipTo2020(new Map([...zori].map(([z, [, b]]) => [z, b])));
-const askRent = new Map([...zori26].map(([t, z]) => {
-  const u = gross24.get(t) != null && contract24.get(t) != null ? gross24.get(t)! - contract24.get(t)! : median(utils);
-  return [t, z + (u * cpi26) / cpi24];
-}));
-const zhvi15 = zipTo2020(new Map([...zhvi].map(([z, [a]]) => [z, a]))), zhvi26 = zipTo2020(new Map([...zhvi].map(([z, [, b]]) => [z, b])));
+const askRent = new Map(
+  [...zori26].map(([t, z]) => {
+    const u = gross24.get(t) != null && contract24.get(t) != null ? gross24.get(t)! - contract24.get(t)! : median(utils);
+    return [t, z + (u * cpi26) / cpi24];
+  }),
+);
+const zhvi15 = zipTo2020(new Map([...zhvi].map(([z, [a]]) => [z, a]))),
+  zhvi26 = zipTo2020(new Map([...zhvi].map(([z, [, b]]) => [z, b])));
 const other24 = val(b25088, "B25088_E003"); // 2024 dollars
 const buyG = new Map<string, Num>();
 for (const [t, o] of other24) {
@@ -137,7 +181,8 @@ for (const [t, o] of other24) {
   if (o == null || p15 == null || p26 == null) continue;
   buyG.set(t, (pmt(p26, rate26) + (o * cpi26) / cpi24) / (pmt(p15, rate15) + (o * cpi15) / cpi24));
 }
-const askRent10 = to2010(askRent), mOwn = to2010(buyG);
+const askRent10 = to2010(askRent),
+  mOwn = to2010(buyG);
 const mRent = new Map(lai.map(({ properties: p }) => [p.GEOID, askRent10.get(p.GEOID)! / p.median_gross_rent!]));
 
 // ---- Assemble per LAI tract; noisy relative ratios clipped, gaps filled with the metro value ----
@@ -150,14 +195,27 @@ function finish(name: string, m: Map<string, number>, fill: number, clip: boolea
   const ok = geoids.map(g => m.get(g)!).filter(Number.isFinite);
   const [lo, hi] = clip ? [quantile(ok, 0.05), quantile(ok, 0.95)] : [-Infinity, Infinity];
   fallbacks[name] = geoids.length - ok.length;
-  return new Map(geoids.map(g => { const v = m.get(g)!; return [g, Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : fill]; }));
+  return new Map(
+    geoids.map(g => {
+      const v = m.get(g)!;
+      return [g, Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : fill];
+    }),
+  );
 }
-const rr = finish("residents rent", relRent, 1, true), ro = finish("residents own", relOwn, 1, true);
+const rr = finish("residents rent", relRent, 1, true),
+  ro = finish("residents own", relOwn, 1, true);
 const mr = finish("market rent", mRent, median([...mRent.values()].filter(Number.isFinite)), true);
 const mo = finish("market own", mOwn, median([...mOwn.values()]), false);
 
-const pack = (a: Map<string, number>, b: Map<string, number>) => Object.fromEntries(geoids.map(g => [g, [round4(a.get(g)!), round4(b.get(g)!)]]));
-const meta = { rate2015: round4(rate15), rate2026: round4(rate26), cpi2026over2024: round4(cpi26 / cpi24), cpi2015over2024: round4(cpi15 / cpi24),
-  metroGrowth: { rent: round4(metroRent), own: round4(metroOwnG) }, fallbacks };
+const pack = (a: Map<string, number>, b: Map<string, number>) =>
+  Object.fromEntries(geoids.map(g => [g, [round4(a.get(g)!), round4(b.get(g)!)]]));
+const meta = {
+  rate2015: round4(rate15),
+  rate2026: round4(rate26),
+  cpi2026over2024: round4(cpi26 / cpi24),
+  cpi2015over2024: round4(cpi15 / cpi24),
+  metroGrowth: { rent: round4(metroRent), own: round4(metroOwnG) },
+  fallbacks,
+};
 await Bun.write(OUT, JSON.stringify({ meta, residents: pack(rr, ro), market: pack(mr, mo) }));
 console.log(`${geoids.length} tracts -> ${OUT}`, meta);

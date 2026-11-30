@@ -1,11 +1,11 @@
 /**
  * Download MBTA rail lines (subway, light rail, commuter rail) from MassGIS.
  *
- * Writes viz/data/mbta_lines.geojson; each feature's `line` is RED, ORANGE, BLUE, GREEN or CR.
+ * Writes data/mbta_lines.geojson; each feature's `line` is RED, ORANGE, BLUE, GREEN or CR.
  * Silver Line (bus) and seasonal commuter rail (CapeFLYER, Foxboro) are left out.
- * Run: `bun viz/fetch_transit.ts`.
+ * Run: `bun scripts/fetch_transit.ts`.
  */
-import { arcgis, save } from "./fetch_lai.ts";
+import { arcgis, save } from "./lib.ts";
 
 const AGOL = "https://arcgisserver.digital.mass.gov/arcgisserver/rest/services/AGOL";
 
@@ -29,4 +29,4 @@ const feats = [
 ];
 const lines = [...new Set(feats.map(f => f.properties.line))].sort().join();
 if (lines !== "BLUE,CR,GREEN,ORANGE,RED") throw new Error(`unexpected lines: ${lines}`);
-await save(`${import.meta.dir}/data/mbta_lines.geojson`, feats, `${rt.length} rapid transit + ${cr.length} commuter rail`);
+await save("mbta_lines.geojson", feats, `${rt.length} rapid transit + ${cr.length} commuter rail`);

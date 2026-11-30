@@ -1,11 +1,11 @@
+import { BookOpen, Car, ChartLine, ExternalLink, House, RotateCcw, X, createIcons } from "lucide";
 import * as maplibregl from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 // The bundler can't follow maplibre's import.meta.url worker lookup; ship the worker as an asset instead.
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs" with { type: "file" };
-maplibregl.setWorkerUrl(workerUrl);
 import { BOSTON, COUNTY, METRICS, PROFILES, R, REGIONS, TO_2026, baseline, compute, convert, deriveCosts, metricValue } from "./model.js";
-import { BookOpen, Car, ChartLine, ExternalLink, House, RotateCcw, X, createIcons } from "lucide";
 
+maplibregl.setWorkerUrl(workerUrl);
 const drawIcons = root => createIcons({ icons: { BookOpen, Car, ChartLine, ExternalLink, House, RotateCcw, X }, root });
 drawIcons(document);
 
@@ -13,33 +13,59 @@ const COLORS = ["#f7f4e9", "#f1dfb8", "#e8c088", "#d9985f", "#c0703f", "#9c4b2a"
 const $ = id => document.getElementById(id);
 const usd = v => "$" + Math.round(v).toLocaleString();
 const pct = v => v.toFixed(1) + "%";
+// Which detail-panel parts the current metric shows (METRICS[].show).
+const has = k => METRICS[metric].show.includes(k);
 
-let features, costs, selected = null, state = null, hovered = null;
-let profile = 0, metric = "ht", incF = 1, yrTag = "", year = "2016";
+let features,
+  costs,
+  selected = null,
+  state = null,
+  hovered = null;
+let profile = 0,
+  metric = "ht",
+  incF = 1,
+  yrTag = "",
+  year = "2016";
 // ?region= is a REGIONS code or "all"; anything else falls back to Boston.
 const qRegion = new URLSearchParams(location.search).get("region");
-let region = qRegion === "all" ? "all" : REGIONS.find(([v]) => String(v) === qRegion)?.[0] ?? BOSTON;
+let region = qRegion === "all" ? "all" : (REGIONS.find(([v]) => String(v) === qRegion)?.[0] ?? BOSTON);
 const byId = new Map();
+// Re-open the panel on the current view's copy of the selected tract.
+const reselect = () => {
+  if (selected) select(byId.get(selected.properties.geoid));
+};
 
 // ---- Sidebar menu ----
-$("profiles").innerHTML = PROFILES.map((p, i) => `
+$("profiles").innerHTML = PROFILES.map(
+  (p, i) => `
   <label class="opt">
     <input type="radio" name="profile" value="${i}" ${i === profile ? "checked" : ""}>
     <span class="opt-text"><b>${p.name}</b><small>${p.detail}</small></span>
     <span class="opt-inc num" id="inc-${i}"></span>
-  </label>`).join("");
-$("metrics").innerHTML = Object.entries(METRICS).map(([k, m]) => `
-  <label class="chip"><input type="radio" name="metric" value="${k}" ${k === metric ? "checked" : ""}><span>${m.label}</span></label>`).join("");
-$("profiles").addEventListener("change", e => { profile = +e.target.value; restyle(); if (selected) select(selected); });
+  </label>`,
+).join("");
+$("metrics").innerHTML = Object.entries(METRICS)
+  .map(
+    ([k, m]) => `
+  <label class="chip"><input type="radio" name="metric" value="${k}" ${k === metric ? "checked" : ""}><span>${m.label}</span></label>`,
+  )
+  .join("");
+$("profiles").addEventListener("change", e => {
+  profile = +e.target.value;
+  restyle();
+  reselect();
+});
 $("metrics").addEventListener("change", e => {
   metric = e.target.value;
   // Tract income is ACS data, not tied to a household profile.
   for (const r of $("profiles").querySelectorAll("input")) r.disabled = metric === "mhi";
-  restyle(); if (selected) renderPanel();
+  restyle();
+  if (selected) renderPanel();
 });
 $("year").addEventListener("change", e => {
   setYear(e.target.value);
-  restyle(); if (selected) select(byId.get(selected.properties.geoid));
+  restyle();
+  reselect();
 });
 $("region").innerHTML = [...REGIONS, ["all", "All Massachusetts"]].map(([v, name]) => `<option value="${v}">${name}</option>`).join("");
 $("region").value = region;
@@ -49,7 +75,9 @@ $("region").addEventListener("change", e => setRegion(e.target.value === "all" ?
 const map = new maplibregl.Map({
   container: "map",
   style: "https://tiles.openfreemap.org/styles/positron",
-  center: [-71.06, 42.36], zoom: 9, attributionControl: { compact: true },
+  center: [-71.06, 42.36],
+  zoom: 9,
+  attributionControl: { compact: true },
 });
 map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right");
 const tip = new maplibregl.Popup({ closeButton: false, closeOnClick: false, className: "tip", offset: 14 });
@@ -84,20 +112,23 @@ function setYear(mode) {
   // so take them from the whole view; trip-cost medians stay regional.
   costs = { binCost: deriveCosts(lai[mode]).binCost, tripCost: deriveCosts(features).tripCost };
   // LAI fixes each profile's income region-wide, so any tract in the region shows it.
-  PROFILES.forEach((_, i) => { $(`inc-${i}`).textContent = region === "all" ? "varies" : usd(features[0].properties.p[i][R.INC]); });
+  PROFILES.forEach((_, i) => {
+    $(`inc-${i}`).textContent = region === "all" ? "varies" : usd(features[0].properties.p[i][R.INC]);
+  });
 }
 
-const regionFilter = r => r === "all" ? null : ["==", ["get", "region"], r];
+const regionFilter = r => (r === "all" ? null : ["==", ["get", "region"], r]);
 function setRegion(r) {
   region = r;
   const url = new URL(location.href);
-  if (r === BOSTON) url.searchParams.delete("region"); else url.searchParams.set("region", r);
+  if (r === BOSTON) url.searchParams.delete("region");
+  else url.searchParams.set("region", r);
   history.replaceState(null, "", url);
   if (r !== BOSTON && year !== "2016") $("year").querySelector("[value='2016']").checked = true;
   setYear(r === BOSTON ? year : "2016");
   for (const id of ["fill", "edges"]) map.setFilter(id, regionFilter(r));
   if (selected && r !== "all" && selected.properties.region !== r) close();
-  else if (selected) select(byId.get(selected.properties.geoid));
+  else reselect();
   map.fitBounds(boundsOf(features), { padding: 24 });
   restyle();
 }
@@ -105,58 +136,136 @@ function setRegion(r) {
 // Tracts go under the basemap's labels so place names stay readable.
 const beforeLabels = map.getStyle().layers.find(l => l.type === "symbol")?.id;
 map.addSource("tracts", { type: "geojson", data, promoteId: "geoid" });
-map.addLayer({ id: "fill", type: "fill", source: "tracts", filter: regionFilter(region), paint: {
-  "fill-color": COLORS[0],
-  "fill-opacity": ["case", ["boolean", ["feature-state", "hover"], false], 0.95, 0.78],
-} }, beforeLabels);
-map.addLayer({ id: "edges", type: "line", source: "tracts", filter: regionFilter(region), paint: { "line-color": "#fff", "line-width": 0.5 } }, beforeLabels);
+map.addLayer(
+  {
+    id: "fill",
+    type: "fill",
+    source: "tracts",
+    filter: regionFilter(region),
+    paint: {
+      "fill-color": COLORS[0],
+      "fill-opacity": ["case", ["boolean", ["feature-state", "hover"], false], 0.95, 0.78],
+    },
+  },
+  beforeLabels,
+);
+map.addLayer(
+  { id: "edges", type: "line", source: "tracts", filter: regionFilter(region), paint: { "line-color": "#fff", "line-width": 0.5 } },
+  beforeLabels,
+);
 // Selection sits above everything (labels included); white halo keeps it visible on dark fills.
 const none = ["==", ["get", "geoid"], ""];
 const join = { "line-join": "round", "line-cap": "round" };
-map.addLayer({ id: "selected-halo", type: "line", source: "tracts", filter: none, layout: join,
-  paint: { "line-color": "#fff", "line-width": 6 } });
-map.addLayer({ id: "selected", type: "line", source: "tracts", filter: none, layout: join,
-  paint: { "line-color": "#1e2721", "line-width": 2.5 } });
+map.addLayer({
+  id: "selected-halo",
+  type: "line",
+  source: "tracts",
+  filter: none,
+  layout: join,
+  paint: { "line-color": "#fff", "line-width": 6 },
+});
+map.addLayer({
+  id: "selected",
+  type: "line",
+  source: "tracts",
+  filter: none,
+  layout: join,
+  paint: { "line-color": "#1e2721", "line-width": 2.5 },
+});
 // Road layers (roads, rail, road names) in the OpenMapTiles schema. Lines are lifted above the tract fill so they read when on.
 const isRoad = l => ["transportation", "transportation_name"].includes(l["source-layer"]);
-const showRoads = on => { for (const l of map.getStyle().layers) if (isRoad(l)) map.setLayoutProperty(l.id, "visibility", on ? "visible" : "none"); };
-for (const l of map.getStyle().layers) if (isRoad(l) && l.type === "line") map.moveLayer(l.id, beforeLabels);
-showRoads(false);
-$("roads").addEventListener("change", e => showRoads(e.target.checked));
+const setVisible = (ids, on) => {
+  for (const id of ids) map.setLayoutProperty(id, "visibility", on ? "visible" : "none");
+};
+const roadLayers = map.getStyle().layers.filter(isRoad);
+for (const l of roadLayers) if (l.type === "line") map.moveLayer(l.id, beforeLabels);
+setVisible(
+  roadLayers.map(l => l.id),
+  false,
+);
+$("roads").addEventListener("change", e =>
+  setVisible(
+    roadLayers.map(l => l.id),
+    e.target.checked,
+  ),
+);
+// GeoJSON URLs load in the worker, so they must be absolute.
+const dataUrl = file => new URL(`data/${file}`, location.href).href;
 
 // MBTA rail (fetch_transit.ts), above roads, under labels. Official line colors; commuter rail drawn thinner, underneath.
 const LINE_COLORS = { RED: "#da291c", ORANGE: "#ed8b00", BLUE: "#003da5", GREEN: "#00843d", CR: "#80276c" };
 const isCR = ["==", ["get", "line"], "CR"];
-map.addSource("transit", { type: "geojson", data: new URL("data/mbta_lines.geojson", location.href).href });
+map.addSource("transit", { type: "geojson", data: dataUrl("mbta_lines.geojson") });
 const transitLayout = { ...join, visibility: "none", "line-sort-key": ["case", isCR, 0, 1] };
-map.addLayer({ id: "transit-casing", type: "line", source: "transit", layout: transitLayout,
-  paint: { "line-color": "#fff", "line-width": ["case", isCR, 3.5, 5] } }, beforeLabels);
-map.addLayer({ id: "transit", type: "line", source: "transit", layout: transitLayout, paint: {
-  "line-color": ["match", ["get", "line"], ...Object.entries(LINE_COLORS).flat(), "#666"],
-  "line-width": ["case", isCR, 1.5, 3],
-} }, beforeLabels);
-$("transit").addEventListener("change", e => {
-  for (const id of ["transit-casing", "transit"]) map.setLayoutProperty(id, "visibility", e.target.checked ? "visible" : "none");
-});
+map.addLayer(
+  {
+    id: "transit-casing",
+    type: "line",
+    source: "transit",
+    layout: transitLayout,
+    paint: { "line-color": "#fff", "line-width": ["case", isCR, 3.5, 5] },
+  },
+  beforeLabels,
+);
+map.addLayer(
+  {
+    id: "transit",
+    type: "line",
+    source: "transit",
+    layout: transitLayout,
+    paint: {
+      "line-color": ["match", ["get", "line"], ...Object.entries(LINE_COLORS).flat(), "#666"],
+      "line-width": ["case", isCR, 1.5, 3],
+    },
+  },
+  beforeLabels,
+);
+$("transit").addEventListener("change", e => setVisible(["transit-casing", "transit"], e.target.checked));
 
 // Gateway Cities (fetch_gateway.ts): dashed city outlines above tracts and rail, under labels.
-map.addSource("gateway", { type: "geojson", data: new URL("data/gateway_cities.geojson", location.href).href, promoteId: "name" });
+map.addSource("gateway", { type: "geojson", data: dataUrl("gateway_cities.geojson"), promoteId: "name" });
 // Invisible until hovered; lightly tints the hovered city when zoomed out (see CITY_ZOOM).
-map.addLayer({ id: "gateway-fill", type: "fill", source: "gateway", layout: { visibility: "none" }, paint: {
-  "fill-color": "#1f5f8b", "fill-opacity": ["case", ["boolean", ["feature-state", "hover"], false], 0.4, 0],
-} }, beforeLabels);
-map.addLayer({ id: "gateway-casing", type: "line", source: "gateway", layout: { ...join, visibility: "none" },
-  paint: { "line-color": "#fff", "line-width": 5 } }, beforeLabels);
-map.addLayer({ id: "gateway", type: "line", source: "gateway", layout: { ...join, visibility: "none" },
-  paint: { "line-color": "#1f5f8b", "line-width": 2.5, "line-dasharray": [2, 1] } }, beforeLabels);
-$("gateway").addEventListener("change", e => {
-  for (const id of ["gateway-fill", "gateway-casing", "gateway"]) map.setLayoutProperty(id, "visibility", e.target.checked ? "visible" : "none");
-});
+map.addLayer(
+  {
+    id: "gateway-fill",
+    type: "fill",
+    source: "gateway",
+    layout: { visibility: "none" },
+    paint: {
+      "fill-color": "#1f5f8b",
+      "fill-opacity": ["case", ["boolean", ["feature-state", "hover"], false], 0.4, 0],
+    },
+  },
+  beforeLabels,
+);
+map.addLayer(
+  {
+    id: "gateway-casing",
+    type: "line",
+    source: "gateway",
+    layout: { ...join, visibility: "none" },
+    paint: { "line-color": "#fff", "line-width": 5 },
+  },
+  beforeLabels,
+);
+map.addLayer(
+  {
+    id: "gateway",
+    type: "line",
+    source: "gateway",
+    layout: { ...join, visibility: "none" },
+    paint: { "line-color": "#1f5f8b", "line-width": 2.5, "line-dasharray": [2, 1] },
+  },
+  beforeLabels,
+);
+$("gateway").addEventListener("change", e => setVisible(["gateway-fill", "gateway-casing", "gateway"], e.target.checked));
 
 // Data area outline (fetch_area.ts): outer edge of all LAI tracts, always shown.
-map.addSource("area", { type: "geojson", data: new URL("data/study_area.geojson", location.href).href });
-map.addLayer({ id: "area", type: "line", source: "area", layout: join,
-  paint: { "line-color": "#1e2721", "line-width": 1.5, "line-opacity": 0.7 } }, beforeLabels);
+map.addSource("area", { type: "geojson", data: dataUrl("study_area.geojson") });
+map.addLayer(
+  { id: "area", type: "line", source: "area", layout: join, paint: { "line-color": "#1e2721", "line-width": 1.5, "line-opacity": 0.7 } },
+  beforeLabels,
+);
 
 function boundsOf(fs) {
   const b = new maplibregl.LngLatBounds();
@@ -170,8 +279,13 @@ const bounds = boundsOf(data.features);
 map.fitBounds(bounds, { padding: 24, duration: 0 });
 // Keep the view near the state: pan limited to the data extent plus a margin, zoom out at most 1.5 levels past the fit.
 // Margin must cover the zoom-out: bounds 3x the extent ≈ 2^1.58, so maxBounds doesn't clamp before minZoom does.
-const [w, s, e, n] = bounds.toArray().flat(), dx = e - w, dy = n - s;
-map.setMaxBounds([[w - dx, s - dy], [e + dx, n + dy]]);
+const [w, s, e, n] = bounds.toArray().flat(),
+  dx = e - w,
+  dy = n - s;
+map.setMaxBounds([
+  [w - dx, s - dy],
+  [e + dx, n + dy],
+]);
 map.setMinZoom(map.getZoom() - 1.5);
 map.fitBounds(boundsOf(features), { padding: 24, duration: 0 });
 
@@ -192,10 +306,10 @@ const setCityHover = name => {
 };
 map.on("mousemove", "fill", e => {
   map.getCanvas().style.cursor = "pointer";
-  const city = $("gateway").checked && map.getZoom() < CITY_ZOOM
-    && map.queryRenderedFeatures(e.point, { layers: ["gateway-fill"] })[0];
+  const city = $("gateway").checked && map.getZoom() < CITY_ZOOM && map.queryRenderedFeatures(e.point, { layers: ["gateway-fill"] })[0];
   if (city) {
-    setHover(null); setCityHover(city.properties.name);
+    setHover(null);
+    setCityHover(city.properties.name);
     tip.setLngLat(e.lngLat).setHTML(`<b>${city.properties.name}</b> <span class="sub">Gateway City</span>`).addTo(map);
     return;
   }
@@ -203,12 +317,22 @@ map.on("mousemove", "fill", e => {
   const f = byId.get(e.features[0].properties.geoid);
   setHover(f.properties.geoid);
   const v = metricValue(f.properties, profile, metric);
-  tip.setLngLat(e.lngLat).setHTML(`<b>${placeName(f)}</b> <span class="sub">${tractNo(f)}</span><br>${METRICS[metric].long}:
-    <span class="num">${v === null ? "no data" : METRICS[metric].fmt(v)}</span>`).addTo(map);
+  tip
+    .setLngLat(e.lngLat)
+    .setHTML(`<b>${placeName(f)}</b> <span class="sub">${tractNo(f)}</span><br>${METRICS[metric].long}:
+    <span class="num">${v === null ? "no data" : METRICS[metric].fmt(v)}</span>`)
+    .addTo(map);
 });
-map.on("mouseleave", "fill", () => { setHover(null); setCityHover(null); map.getCanvas().style.cursor = ""; tip.remove(); });
+map.on("mouseleave", "fill", () => {
+  setHover(null);
+  setCityHover(null);
+  map.getCanvas().style.cursor = "";
+  tip.remove();
+});
 map.on("click", "fill", e => select(byId.get(e.features[0].properties.geoid)));
-document.addEventListener("keydown", e => { if (e.key === "Escape" && selected) close(); });
+document.addEventListener("keydown", e => {
+  if (e.key === "Escape" && selected) close();
+});
 
 restyle();
 
@@ -222,16 +346,23 @@ function restyle() {
   }
   vals.sort((a, b) => a - b);
   // step needs strictly increasing stops; ties (e.g. many 0-car tracts) collapse classes.
-  const breaks = [...new Set([1, 2, 3, 4, 5, 6].map(k => vals[Math.floor(vals.length * k / 7)]))];
+  const breaks = [...new Set([1, 2, 3, 4, 5, 6].map(k => vals[Math.floor((vals.length * k) / 7)]))];
   // Tracts without data (null state) are grey.
-  map.setPaintProperty("fill", "fill-color", ["case", ["!=", ["typeof", ["feature-state", "v"]], "number"], "#ccc",
-    ["step", ["feature-state", "v"], COLORS[0], ...breaks.flatMap((b, i) => [b, COLORS[i + 1]])]]);
+  map.setPaintProperty("fill", "fill-color", [
+    "case",
+    ["!=", ["typeof", ["feature-state", "v"]], "number"],
+    "#ccc",
+    ["step", ["feature-state", "v"], COLORS[0], ...breaks.flatMap((b, i) => [b, COLORS[i + 1]])],
+  ]);
 
   const m = METRICS[metric];
   const n = breaks.length;
   const yr = !["autos", "vmt"].includes(metric) ? yrTag : "";
-  $("legend").innerHTML = `<div class="legend-title">${m.long}${yr}</div>` +
-    `<div class="legend-bar">${COLORS.slice(0, n + 1).map(c => `<i style="background:${c}"></i>`).join("")}</div>` +
+  $("legend").innerHTML =
+    `<div class="legend-title">${m.long}${yr}</div>` +
+    `<div class="legend-bar">${COLORS.slice(0, n + 1)
+      .map(c => `<i style="background:${c}"></i>`)
+      .join("")}</div>` +
     `<div class="legend-ticks num">${breaks.map(b => `<span>${m.fmt(b)}</span>`).join("")}</div>`;
   $("legend").style.setProperty("--n", n + 1);
 }
@@ -244,7 +375,12 @@ function select(f) {
   const b = baseline(row);
   state = {
     base: { ...b, trips: row[R.TRIPS] },
-    inc: b.inc, hmo: row[R.HMO], autos: b.autos, vmt: b.vmt, trips: row[R.TRIPS], link: true,
+    inc: b.inc,
+    hmo: row[R.HMO],
+    autos: b.autos,
+    vmt: b.vmt,
+    trips: row[R.TRIPS],
+    link: true,
     tripCost: row[R.TRIPS] > 0 ? row[R.CTRANSIT] / row[R.TRIPS] : costs.tripCost[profile],
     milesPerCar: b.autos > 0 ? b.vmt / b.autos : null,
   };
@@ -257,6 +393,26 @@ function close() {
   $("panel").hidden = true;
 }
 
+// Panel controls are re-rendered with the panel, so listen once on the panel itself.
+$("panel").addEventListener("input", ({ target: t }) => {
+  const s = state,
+    k = t.id;
+  if (k === "link") {
+    s.link = t.checked;
+    return;
+  }
+  s[k] = +t.value;
+  s.touched = true;
+  if (k === "autos" && s.link && s.milesPerCar !== null) s.vmt = s.autos * s.milesPerCar;
+  if (k === "vmt" && s.autos > 0) s.milesPerCar = s.vmt / s.autos;
+  update();
+});
+$("panel").addEventListener("click", e => {
+  const id = e.target.closest("button")?.id;
+  if (id === "reset") select(selected);
+  else if (id === "close") close();
+});
+
 function slider(key, label, min, max, step) {
   return `<div class="slider">
     <div class="slider-top"><label for="${key}">${label}</label><span class="num" id="${key}-v"></span></div>
@@ -265,8 +421,10 @@ function slider(key, label, min, max, step) {
 }
 
 function renderPanel() {
-  const s = state, panel = $("panel"), has = k => METRICS[metric].show.includes(k);
-  const mhi = selected.properties.mhi, sliders = has("inc") || has("h") || has("t");
+  const s = state,
+    panel = $("panel");
+  const mhi = selected.properties.mhi,
+    sliders = has("inc") || has("h") || has("t");
   panel.hidden = false;
   panel.innerHTML = `
     <header class="panel-head">
@@ -275,54 +433,69 @@ function renderPanel() {
       <button class="icon" id="close" aria-label="Close panel"><i data-lucide="x"></i></button>
     </header>
     <div id="bars"></div>
-    ${metric === "mhi" ? `<div class="card"><h3><i data-lucide="house"></i> Tract income</h3>
-      <p class="sub">Median household income (ACS): <b class="num">${mhi > 0 ? usd(mhi) : "no data"}</b></p></div>` : ""}
-    ${has("inc") || has("h") ? `<div class="card"><h3><i data-lucide="house"></i> Household</h3>
+    ${
+      metric === "mhi"
+        ? `<div class="card"><h3><i data-lucide="house"></i> Tract income</h3>
+      <p class="sub">Median household income (ACS): <b class="num">${mhi > 0 ? usd(mhi) : "no data"}</b></p></div>`
+        : ""
+    }
+    ${
+      has("inc") || has("h")
+        ? `<div class="card"><h3><i data-lucide="house"></i> Household</h3>
       ${has("inc") ? slider("inc", "Income, $/yr", 5000, Math.max(250000, s.base.inc * 2), 1000) : ""}
-      ${has("h") ? slider("hmo", "Housing cost, $/month", 0, Math.max(6000, Math.ceil(s.hmo * 2 / 100) * 100), 25) : ""}
-    </div>` : ""}
-    ${has("t") ? `<div class="card"><h3><i data-lucide="car"></i> Travel</h3>
+      ${has("h") ? slider("hmo", "Housing cost, $/month", 0, Math.max(6000, Math.ceil((s.hmo * 2) / 100) * 100), 25) : ""}
+    </div>`
+        : ""
+    }
+    ${
+      has("t")
+        ? `<div class="card"><h3><i data-lucide="car"></i> Travel</h3>
       ${slider("autos", "Cars per household", 0, 4, 0.05)}
       ${slider("vmt", "Miles driven per household, /yr", 0, 60000, 250)}
       <label class="toggle"><input type="checkbox" id="link" ${s.link ? "checked" : ""} ${s.milesPerCar === null ? "disabled" : ""}>
         Keep miles per car fixed when cars change</label>
-      ${slider("trips", "Transit trips per household, /yr", 0, Math.max(1500, Math.ceil(s.trips * 2 / 100) * 100), 10)}
-    </div>` : ""}
+      ${slider("trips", "Transit trips per household, /yr", 0, Math.max(1500, Math.ceil((s.trips * 2) / 100) * 100), 10)}
+    </div>`
+        : ""
+    }
     ${sliders ? `<button class="btn" id="reset"><i data-lucide="rotate-ccw"></i> Reset to model values</button>` : ""}
     <div id="table"></div>
-    ${sliders ? `<p class="note">${has("t") ? `T = cars × cost per car + miles × cost per mile + transit trips × cost per trip.
-      Costs per car and per mile follow LAI's income bins; cost per trip is this tract's modeled average.` : ""}
+    ${
+      sliders
+        ? `<p class="note">${
+            has("t")
+              ? `T = cars × cost per car + miles × cost per mile + transit trips × cost per trip.
+      Costs per car and per mile follow LAI's income bins; cost per trip is this tract's modeled average.`
+              : ""
+          }
       Sliders change a household's behavior in this place; they do not predict what policy would cause.
-      <a href="methodology.html#browser">How this is computed</a></p>` : ""}`;
+      <a href="methodology.html#browser">How this is computed</a></p>`
+        : ""
+    }`;
   drawIcons(panel);
-  for (const k of ["inc", "hmo", "autos", "vmt", "trips"]) {
-    $(k)?.addEventListener("input", e => {
-      s[k] = +e.target.value;
-      s.touched = true;
-      if (k === "autos" && s.link && s.milesPerCar !== null) s.vmt = s.autos * s.milesPerCar;
-      if (k === "vmt" && s.autos > 0) s.milesPerCar = s.vmt / s.autos;
-      update();
-    });
-  }
-  $("link")?.addEventListener("change", e => { s.link = e.target.checked; });
-  $("reset")?.addEventListener("click", () => select(selected));
-  $("close").addEventListener("click", close);
   update();
 }
 
 function update() {
-  const s = state, r = compute(s, costs.binCost, incF);
-  const b = compute({ ...s, inc: s.base.inc, hmo: s.base.h / 12, autos: s.base.autos, vmt: s.base.vmt, trips: s.base.trips }, costs.binCost, incF);
-  const has = k => METRICS[metric].show.includes(k), H = has("h"), T = has("t");
+  const s = state,
+    r = compute(s, costs.binCost, incF);
+  const b = compute(
+    { ...s, inc: s.base.inc, hmo: s.base.h / 12, autos: s.base.autos, vmt: s.base.vmt, trips: s.base.trips },
+    costs.binCost,
+    incF,
+  );
+  const H = has("h"),
+    T = has("t");
   const show = (k, txt, base, baseTxt, changed, cost, tip) => {
-    if (!$(k)) return;
     const el = $(k);
+    if (!el) return;
     el.value = s[k];
     const v = $(k + "-v");
     v.textContent = txt;
     v.classList.toggle("changed", changed);
     // Marker at the model value; the offset keeps it centered under where the 16px thumb sat.
-    const f = Math.min(1, Math.max(0, (base - el.min) / (el.max - el.min))), o = $(k + "-o");
+    const f = Math.min(1, Math.max(0, (base - el.min) / (el.max - el.min))),
+      o = $(k + "-o");
     o.hidden = !changed;
     o.style.left = `calc(${f * 100}% + ${(0.5 - f) * 16}px)`;
     $(k + "-b").textContent = "model: " + baseTxt;
@@ -332,39 +505,77 @@ function update() {
   };
   show("inc", usd(s.inc), s.base.inc, usd(s.base.inc), Math.abs(s.inc - s.base.inc) >= 1);
   show("hmo", usd(s.hmo), s.base.h / 12, usd(s.base.h / 12), Math.abs(s.hmo * 12 - s.base.h) >= 12);
-  show("autos", s.autos.toFixed(2), s.base.autos, s.base.autos.toFixed(2), Math.abs(s.autos - s.base.autos) >= 0.005, r.own,
-    `${s.autos.toFixed(2)} cars × ${usd(r.c.auto)} per car per year (LAI cost for this income bin)`);
-  show("vmt", Math.round(s.vmt).toLocaleString(), s.base.vmt, Math.round(s.base.vmt).toLocaleString(), Math.abs(s.vmt - s.base.vmt) >= 1, r.drive,
-    `${Math.round(s.vmt).toLocaleString()} miles × $${r.c.mile.toFixed(3)} per mile (LAI cost for this income bin)`);
-  show("trips", Math.round(s.trips).toLocaleString(), s.base.trips, Math.round(s.base.trips).toLocaleString(), Math.abs(s.trips - s.base.trips) >= 1, r.transit,
-    `${Math.round(s.trips).toLocaleString()} trips × $${s.tripCost.toFixed(2)} per trip (this tract's modeled average)`);
+  show(
+    "autos",
+    s.autos.toFixed(2),
+    s.base.autos,
+    s.base.autos.toFixed(2),
+    Math.abs(s.autos - s.base.autos) >= 0.005,
+    r.own,
+    `${s.autos.toFixed(2)} cars × ${usd(r.c.auto)} per car per year (LAI cost for this income bin)`,
+  );
+  show(
+    "vmt",
+    Math.round(s.vmt).toLocaleString(),
+    s.base.vmt,
+    Math.round(s.base.vmt).toLocaleString(),
+    Math.abs(s.vmt - s.base.vmt) >= 1,
+    r.drive,
+    `${Math.round(s.vmt).toLocaleString()} miles × $${r.c.mile.toFixed(3)} per mile (LAI cost for this income bin)`,
+  );
+  show(
+    "trips",
+    Math.round(s.trips).toLocaleString(),
+    s.base.trips,
+    Math.round(s.base.trips).toLocaleString(),
+    Math.abs(s.trips - s.base.trips) >= 1,
+    r.transit,
+    `${Math.round(s.trips).toLocaleString()} trips × $${s.tripCost.toFixed(2)} per trip (this tract's modeled average)`,
+  );
   // Share of income spent on the parts this metric covers; benchmarks are CNT's 45% H+T, 30% H, 15% T.
   const part = x => (H ? x.h : 0) + (T ? x.t : 0);
-  const bench = H && T ? 45 : H ? 30 : 15, what = H && T ? "H+T" : H ? "housing" : "transportation";
+  const bench = H && T ? 45 : H ? 30 : 15,
+    what = H && T ? "H+T" : H ? "housing" : "transportation";
   const bar = (x, label) => {
-    const share = part(x) / x.inc * 100;
-    const scale = Math.max(100, share + 5);  // % of income at the bar's right edge
-    const w = v => v / x.inc * 100 / scale * 100;
+    const share = (part(x) / x.inc) * 100;
+    const scale = Math.max(100, share + 5); // % of income at the bar's right edge
+    const w = v => (((v / x.inc) * 100) / scale) * 100;
     let left = 0;
-    const seg = (v, cls) => { const html = `<span class="${cls}" style="left:${left}%;width:${w(v)}%"></span>`; left += w(v); return html; };
+    const seg = (v, cls) => {
+      const html = `<span class="${cls}" style="left:${left}%;width:${w(v)}%"></span>`;
+      left += w(v);
+      return html;
+    };
     return `<div class="bar-label"><span>${label}</span><b class="num ${share >= bench ? "over" : ""}">${pct(share)}</b></div>
       <div class="bar">${H ? seg(x.h, "house") : ""}${T && H ? seg(x.t, "trans") : T ? seg(x.own, "own") + seg(x.drive, "drive") + seg(x.transit, "transit") : ""}
-      <span class="tick" style="left:${bench / scale * 100}%"><b>${bench}%</b></span><span class="tick" style="left:${100 / scale * 100}%"><b>100%</b></span></div>`;
+      <span class="tick" style="left:${(bench / scale) * 100}%"><b>${bench}%</b></span><span class="tick" style="left:${(100 / scale) * 100}%"><b>100%</b></span></div>`;
   };
-  $("bars").innerHTML = !has("pct") ? "" : `<div class="bars">${bar(b, "Model")}<div class="${s.touched ? "" : "idle"}">${bar(r, "Your scenario")}</div>
+  $("bars").innerHTML = !has("pct")
+    ? ""
+    : `<div class="bars">${bar(b, "Model")}<div class="${s.touched ? "" : "idle"}">${bar(r, "Your scenario")}</div>
     <div class="keys">${H ? `<span><i class="house"></i>Housing</span>` : ""}${T && H ? `<span><i class="trans"></i>Transportation</span>` : T ? `<span><i class="own"></i>Owning cars</span><span><i class="drive"></i>Driving</span><span><i class="transit"></i>Transit</span>` : ""}</div>
     <div class="sub">Share of income spent on ${what}</div></div>`;
 
   const row = (name, bv, sv, f = usd) => `<tr><td>${name}</td><td class="num">${f(bv)}</td><td class="num">${f(sv)}</td>
     <td class="num ${Math.abs(sv - bv) < 0.5 ? "" : sv > bv ? "up" : "down"}">${sv - bv >= 0 ? "+" : "−"}${f(Math.abs(sv - bv))}</td></tr>`;
-  $("table").innerHTML = !H && !T ? "" : `<table>
+  $("table").innerHTML =
+    !H && !T
+      ? ""
+      : `<table>
     <thead><tr><th>Per year</th><th>Model</th><th>Scenario</th><th>Change</th></tr></thead>
     <tbody>
     ${H ? row("Housing", b.h, r.h) : ""}
-    ${T ? row("Owning cars", b.own, r.own) + row("Driving", b.drive, r.drive) + row("Transit", b.transit, r.transit) +
-      `<tr class="sum"><td colspan="4"></td></tr>` + row("Transportation (T)", b.t, r.t) : ""}
+    ${
+      T
+        ? row("Owning cars", b.own, r.own) +
+          row("Driving", b.drive, r.drive) +
+          row("Transit", b.transit, r.transit) +
+          `<tr class="sum"><td colspan="4"></td></tr>` +
+          row("Transportation (T)", b.t, r.t)
+        : ""
+    }
     ${H && T ? row("H + T", b.h + b.t, r.h + r.t) : ""}
-    ${has("pct") ? row(`${H && T ? "H + T" : H ? "Housing" : "T"}, % of income`, part(b) / b.inc * 100, part(r) / r.inc * 100, pct) : ""}
+    ${has("pct") ? row(`${H && T ? "H + T" : H ? "Housing" : "T"}, % of income`, (part(b) / b.inc) * 100, (part(r) / r.inc) * 100, pct) : ""}
     </tbody></table>
     ${T ? `<div class="sub">Unit costs: ${usd(r.c.auto)} per car per year · $${r.c.mile.toFixed(3)} per mile · $${s.tripCost.toFixed(2)} per transit trip</div>` : ""}`;
 }

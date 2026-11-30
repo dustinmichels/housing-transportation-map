@@ -1,19 +1,17 @@
 // Dev: `bun run dev` (bundles + hot reloads index.html). Static build: `bun run build` -> dist/.
+import { readdirSync } from "node:fs";
 import index from "./index.html";
 import methodology from "./methodology.html";
 
-const data = (f: string) => Bun.file(`${import.meta.dir}/data/${f}`);
+const DATA = `${import.meta.dir}/data`;
 
 const server = Bun.serve({
   port: Number(process.env.PORT ?? 3000),
   routes: {
     "/": index,
     "/methodology.html": methodology,
-    "/data/lai_tracts.geojson": () => new Response(data("lai_tracts.geojson")),
-    "/data/mbta_lines.geojson": () => new Response(data("mbta_lines.geojson")),
-    "/data/gateway_cities.geojson": () => new Response(data("gateway_cities.geojson")),
-    "/data/study_area.geojson": () => new Response(data("study_area.geojson")),
-    "/data/housing_2026.json": () => new Response(data("housing_2026.json")),
+    // Same files `bun run build` copies to dist/data/.
+    ...Object.fromEntries(readdirSync(DATA).map(f => [`/data/${f}`, () => new Response(Bun.file(`${DATA}/${f}`))])),
   },
   development: process.env.NODE_ENV !== "production" && { hmr: true, console: true },
 });

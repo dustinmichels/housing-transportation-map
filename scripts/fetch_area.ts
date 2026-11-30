@@ -3,9 +3,9 @@
  * ones, so parks don't leave holes.
  * LAI tracts are shoreline-clipped, unlike TIGER counties, whose legal edges run into the ocean.
  * Dissolves by dropping edges two tracts share; what's left is the outer boundary.
- * Writes viz/data/study_area.geojson (one MultiLineString): `bun viz/fetch_area.ts`.
+ * Writes data/study_area.geojson (one MultiLineString): `bun scripts/fetch_area.ts`.
  */
-import { LAYER, AREA, arcgis, save } from "./fetch_lai.ts";
+import { AREA, LAYER, arcgis, save } from "./lib.ts";
 
 type Pt = number[];
 // No maxAllowableOffset: per-feature simplification would break shared edges.
@@ -31,6 +31,8 @@ for (const r of rings) {
   }
   if (run.length) lines.push(run);
 }
-await save(`${import.meta.dir}/data/study_area.geojson`,
+await save(
+  "study_area.geojson",
   [{ type: "Feature", properties: {}, geometry: { type: "MultiLineString", coordinates: lines } }],
-  `study area outline, ${lines.length} lines`);
+  `study area outline, ${lines.length} lines`,
+);
