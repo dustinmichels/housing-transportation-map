@@ -142,4 +142,6 @@ footer.end { margin-top: 88px; padding-top: 14px; border-top: 1px solid var(--in
   .table-scroll { overflow-x: auto; }
 }
 
-abbr[title] { text-decoration: underline dotted; text-underline-offset: 2px; cursor: help; }
+abbr[data-tip] { text-decoration: underline dotted; text-underline-offset: 2px; cursor: help; }
+abbr[data-tip]:focus-visible { outline: 2px solid var(--link); outline-offset: 1px; }
+.tip { position: fixed; z-index: 10; max-width: 280px; padding: 5px 9px; background: var(--ink); color: var(--sheet); font: 13px/1.4 var(--sans); border-radius: 3px; pointer-events: none; }

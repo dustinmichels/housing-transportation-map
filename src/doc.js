@@ -53,7 +53,7 @@ const [bx, by] = px(BOSTON);
 el("circle", { cx: bx.toFixed(1), cy: by.toFixed(1), r: 3, class: "city" });
 el("text", { x: (bx + 7).toFixed(1), y: (by - 6).toFixed(1), class: "city-label" }, "Boston");
 
-// Acronym tooltips: wrap every glossary term in page text with <abbr title>.
+// Acronym tooltips: wrap every glossary term in page text with <abbr>; one shared tip shows instantly on hover, focus or click.
 const ACRONYMS = {
   "CPI-U": "Consumer Price Index for All Urban Consumers",
   "H+T": "Housing plus transportation costs",
@@ -90,8 +90,29 @@ for (const t of texts) {
   for (const [i, part] of t.data.split(re).entries()) {
     if (i % 2) {
       const a = frag.appendChild(document.createElement("abbr"));
-      a.title = ACRONYMS[part]; a.textContent = part;
+      a.dataset.tip = ACRONYMS[part]; a.setAttribute("aria-description", ACRONYMS[part]); a.tabIndex = 0; a.textContent = part;
     } else if (part) frag.append(part);
   }
   t.replaceWith(frag);
 }
+// Fixed-position tip so table scroll containers can't clip it; native title would add a second, delayed tooltip.
+const tip = document.body.appendChild(document.createElement("div"));
+tip.className = "tip"; tip.hidden = true; tip.setAttribute("aria-hidden", "true");
+let pinned = null;
+const show = a => {
+  tip.textContent = a.dataset.tip; tip.hidden = false;
+  const r = a.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight;
+  tip.style.left = `${Math.max(8, Math.min(r.left + r.width / 2 - w / 2, innerWidth - w - 8))}px`;
+  tip.style.top = `${r.top - h - 6 < 8 ? r.bottom + 6 : r.top - h - 6}px`;
+};
+const hide = () => { tip.hidden = true; pinned = null; };
+document.addEventListener("mouseover", e => { const a = e.target.closest?.("abbr[data-tip]"); if (a) show(a); });
+document.addEventListener("mouseout", e => { if (e.target.closest?.("abbr[data-tip]") && !pinned) tip.hidden = true; });
+document.addEventListener("focusin", e => { if (e.target.matches("abbr[data-tip]")) show(e.target); });
+document.addEventListener("focusout", hide);
+document.addEventListener("click", e => {
+  const a = e.target.closest("abbr[data-tip]");
+  if (a && a !== pinned) { show(a); pinned = a; } else hide();
+});
+document.addEventListener("keydown", e => { if (e.key === "Escape") hide(); });
+addEventListener("scroll", hide, { passive: true });
