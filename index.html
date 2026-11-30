@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<!-- Serve from the repo root (fetch needs http): python3 -m http.server, then open /viz/ -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Boston-area housing + transportation costs: what-if explorer</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono&family=IBM+Plex+Sans:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  :root { --ink: #1e2721; --sub: #4f5d53; --rule: #b6c3b3; --bg: #eef2eb; --panel: #f7f9f5;
+          --house: #a0623a; --own: #3d6a8a; --drive: #7aa3c2; --transit: #587a63; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); font: 14px/1.45 "IBM Plex Sans", system-ui, sans-serif; }
+  .app { display: grid; grid-template-columns: 1fr 400px; grid-template-rows: auto 1fr; height: 100vh; }
+  header { grid-column: 1 / -1; display: flex; gap: 20px; align-items: center; flex-wrap: wrap; padding: 10px 16px; border-bottom: 1px solid var(--rule); }
+  header h1 { font-size: 17px; margin: 0; margin-right: auto; }
+  label { color: var(--sub); }
+  select, button { font: inherit; }
+  #map { min-height: 300px; }
+  aside { overflow-y: auto; padding: 14px 18px 30px; background: var(--panel); border-left: 1px solid var(--rule); }
+  h2 { font-size: 16px; margin: 0 0 2px; }
+  .sub { color: var(--sub); font-size: 13px; }
+  .num { font-family: "IBM Plex Mono", monospace; }
+  .slider { margin: 12px 0; }
+  .slider .top { display: flex; justify-content: space-between; gap: 8px; }
+  .slider input[type=range] { width: 100%; }
+  .slider .base { color: var(--sub); font-size: 12px; }
+  .changed { color: #b0412e; font-weight: 600; }
+  fieldset { border: 1px solid var(--rule); border-radius: 4px; margin: 14px 0; padding: 4px 12px 8px; }
+  legend { font-weight: 600; padding: 0 4px; }
+  .bar { position: relative; height: 26px; background: #fff; border: 1px solid var(--rule); margin: 4px 0 18px; }
+  .bar span { position: absolute; top: 0; bottom: 0; }
+  .bar .tick { width: 0; border-left: 2px dashed var(--ink); top: -4px; bottom: -4px; }
+  .bar .tick b { position: absolute; top: 28px; left: -14px; font-size: 11px; font-weight: 400; }
+  .keys { display: flex; gap: 12px; flex-wrap: wrap; font-size: 12px; }
+  .keys i { display: inline-block; width: 10px; height: 10px; margin-right: 4px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; margin: 8px 0; }
+  td, th { padding: 3px 4px; border-bottom: 1px solid #dde4d9; text-align: right; }
+  td:first-child, th:first-child { text-align: left; }
+  .legend { background: #fffd; padding: 6px 8px; border-radius: 4px; font-size: 12px; line-height: 18px; }
+  .legend i { display: inline-block; width: 14px; height: 12px; margin-right: 6px; vertical-align: -1px; }
+  .empty { color: var(--sub); margin-top: 40px; }
+  footer { font-size: 12px; color: var(--sub); margin-top: 20px; }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <h1>Housing + transportation costs, Boston area</h1>
+    <label>Household <select id="profile"></select></label>
+    <label>Map shows <select id="metric">
+      <option value="ht">H+T, % of income</option>
+      <option value="t">T, % of income</option>
+      <option value="h">H, % of income</option>
+      <option value="autos">Cars per household</option>
+      <option value="vmt">Miles driven per household</option>
+    </select></label>
+  </header>
+  <div id="map"></div>
+  <aside id="panel"><p class="empty">Click a census tract to see its housing and transportation costs, then change the model's outputs to see how the total responds.</p></aside>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+// LAI v3 household profiles hh1..hh8 (HUD/DOT Location Affordability Index v3 documentation).
+const PROFILES = [
+  "Median-income family (AMI, 4 people, 2 commuters)",
+  "Very low-income individual (poverty line, 1 person, 1 commuter)",
+  "Working individual (50% AMI, 1 person, 1 commuter)",
+  "Single professional (135% AMI, 1 person, 1 commuter)",
+  "Retired couple (80% AMI, 2 people, 0 commuters)",
+  "Single-parent family (50% AMI, 3 people, 1 commuter)",
+  "Moderate-income family (80% AMI, 3 people, 1 commuter)",
+  "Dual-professional family (150% AMI, 4 people, 2 commuters)",
+];
+const COUNTY = { "009": "Essex", "017": "Middlesex", "021": "Norfolk", "023": "Plymouth", "025": "Suffolk" };
+// Row layout written by fetch_lai.py.
+const INC = 0, HMO = 1, AUTOS = 2, VMT = 3, TRIPS = 4, CAUTO = 5, CVMT = 6, CTRANSIT = 7, BIN = 8;
+const median = xs => { const s = xs.slice().sort((a, b) => a - b); return s[Math.floor(s.length / 2)]; };
+const usd = v => "$" + Math.round(v).toLocaleString();
+const pct = v => v.toFixed(1) + "%";
+
+let features, layer, selected = null, profile = 0, state = null;
+let binCost = {};     // income bin -> {auto: $/car/yr, mile: $/mile}
+let tripCost = [];    // profile -> median $/transit trip, for tracts with zero modeled trips
+// LAI v3 auto-cost income groups: <$20k, 20-40k, 40-60k, 60-100k, $100k+ (methodology Table 13), stated in
+// pre-2016 dollars; LAI inflates costs by 1.0576514 to 2016, so deflate income before binning. This
+// reproduces every profile's published income_bin (e.g. $105,042 -> group 4).
+const BIN_EDGES = [20000, 40000, 60000, 100000];
+const binOf = inc => 1 + BIN_EDGES.filter(e => inc / 1.0576514 >= e).length;
+
+const profileSel = document.getElementById("profile");
+const metricSel = document.getElementById("metric");
+PROFILES.forEach((p, i) => profileSel.add(new Option(p, i)));
+
+const map = L.map("map").setView([42.36, -71.06], 10);
+L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+  attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors', maxZoom: 18,
+}).addTo(map);
+
+function baseline(row) {
+  const t = row[CAUTO] + row[CVMT] + row[CTRANSIT];
+  return { inc: row[INC], h: row[HMO] * 12, t, autos: row[AUTOS], vmt: row[VMT] };
+}
+function metricValue(f) {
+  const b = baseline(f.properties.p[profile]);
+  return { ht: (b.h + b.t) / b.inc * 100, t: b.t / b.inc * 100, h: b.h / b.inc * 100,
+           autos: b.autos, vmt: b.vmt }[metricSel.value];
+}
+
+const COLORS = ["#f7f4e9", "#f1dfb8", "#e8c088", "#d9985f", "#c0703f", "#9c4b2a", "#6e2f1b"];
+let breaks = [];
+function restyle() {
+  const vals = features.map(metricValue).sort((a, b) => a - b);
+  breaks = [1, 2, 3, 4, 5, 6].map(k => vals[Math.floor(vals.length * k / 7)]);
+  layer.setStyle(f => ({
+    fillColor: COLORS[breaks.filter(b => metricValue(f) >= b).length],
+    fillOpacity: 0.78, color: f === selected ? "#1e2721" : "#fff",
+    weight: f === selected ? 2.5 : 0.4,
+  }));
+  if (selected) layer.eachLayer(l => l.feature === selected && l.bringToFront());
+  const fmt = v => metricSel.value === "autos" ? v.toFixed(2) : metricSel.value === "vmt" ? Math.round(v).toLocaleString() : v.toFixed(0) + "%";
+  legend.getContainer().innerHTML = `<b>${metricSel.selectedOptions[0].text}</b><br>` +
+    COLORS.map((c, i) => `<i style="background:${c}"></i>${i === 0 ? "&lt; " + fmt(breaks[0]) : i === 6 ? "&ge; " + fmt(breaks[5]) : fmt(breaks[i - 1]) + " – " + fmt(breaks[i])}`).join("<br>") +
+    `<br><span class="sub">7 equal-count classes</span>`;
+}
+const legend = L.control({ position: "bottomleft" });
+legend.onAdd = () => L.DomUtil.create("div", "legend");
+legend.addTo(map);
+
+function select(f) {
+  selected = f;
+  const row = f.properties.p[profile];
+  const b = baseline(row);
+  state = {
+    base: { ...b, trips: row[TRIPS] },
+    inc: b.inc, hmo: row[HMO], autos: b.autos, vmt: b.vmt, trips: row[TRIPS], link: true,
+    tripCost: row[TRIPS] > 0 ? row[CTRANSIT] / row[TRIPS] : tripCost[profile],
+    milesPerCar: b.autos > 0 ? b.vmt / b.autos : null,
+  };
+  renderPanel();
+  restyle();
+}
+
+function slider(key, label, min, max, step, fmt) {
+  return `<div class="slider"><div class="top"><span>${label}</span><span class="num" id="${key}-v"></span></div>
+    <input type="range" id="${key}" min="${min}" max="${max}" step="${step}" value="${state[key]}">
+    <div class="base" id="${key}-b"></div></div>`;
+}
+
+function renderPanel() {
+  const g = selected.properties.geoid;
+  const s = state;
+  document.getElementById("panel").innerHTML = `
+    <h2>Tract ${+g.slice(5, 9)}${g.slice(9) === "00" ? "" : "." + g.slice(9)}, ${COUNTY[selected.properties.county]} County</h2>
+    <div class="sub">GEOID ${g} · ${PROFILES[profile]}</div>
+    <div id="bars"></div>
+    <fieldset><legend>Household</legend>
+      ${slider("inc", "Income, $/yr", 5000, Math.max(250000, s.base.inc * 2), 1000)}
+      ${slider("hmo", "Housing cost, $/month", 0, Math.max(6000, Math.ceil(s.hmo * 2 / 100) * 100), 25)}
+    </fieldset>
+    <fieldset><legend>Transportation model outputs</legend>
+      ${slider("autos", "Cars per household", 0, 4, 0.05)}
+      ${slider("vmt", "Miles driven per household, /yr", 0, 60000, 250)}
+      <label><input type="checkbox" id="link" ${s.link ? "checked" : ""} ${s.milesPerCar === null ? "disabled" : ""}> Keep miles per car fixed when cars change</label>
+      ${slider("trips", "Transit trips per household, /yr", 0, Math.max(1500, Math.ceil(s.trips * 2 / 100) * 100), 10)}
+    </fieldset>
+    <button id="reset">Reset to model values</button>
+    <div id="table"></div>
+    <footer>Data: HUD/DOT Location Affordability Index v3 (2012–16 ACS), census tracts.
+      T = cars × cost per car + miles × cost per mile + transit trips × cost per trip.
+      Costs per car and per mile follow LAI's income bins; cost per trip is this tract's modeled average.
+      Sliders change a household's behavior in this place; they do not predict what policy would cause.</footer>`;
+  for (const k of ["inc", "hmo", "autos", "vmt", "trips"]) {
+    document.getElementById(k).addEventListener("input", e => {
+      s[k] = +e.target.value;
+      if (k === "autos" && s.link && s.milesPerCar !== null) s.vmt = s.autos * s.milesPerCar;
+      if (k === "vmt" && s.autos > 0) s.milesPerCar = s.vmt / s.autos;
+      update();
+    });
+  }
+  document.getElementById("link").addEventListener("change", e => { s.link = e.target.checked; });
+  document.getElementById("reset").addEventListener("click", () => select(selected));
+  update();
+}
+
+function compute(s) {
+  const c = binCost[binOf(s.inc)];
+  const own = s.autos * c.auto, drive = s.vmt * c.mile, transit = s.trips * s.tripCost;
+  const h = s.hmo * 12, t = own + drive + transit;
+  return { c, own, drive, transit, h, t, inc: s.inc };
+}
+
+function update() {
+  const s = state, r = compute(s);
+  const b = compute({ ...s, inc: s.base.inc, hmo: s.base.h / 12, autos: s.base.autos, vmt: s.base.vmt, trips: s.base.trips });
+  const show = (k, txt, baseTxt, changed) => {
+    document.getElementById(k).value = s[k];
+    const v = document.getElementById(k + "-v");
+    v.textContent = txt; v.className = "num" + (changed ? " changed" : "");
+    document.getElementById(k + "-b").textContent = "model: " + baseTxt;
+  };
+  show("inc", usd(s.inc), usd(s.base.inc), Math.abs(s.inc - s.base.inc) >= 1);
+  show("hmo", usd(s.hmo), usd(s.base.h / 12), Math.abs(s.hmo * 12 - s.base.h) >= 12);
+  show("autos", s.autos.toFixed(2), s.base.autos.toFixed(2), Math.abs(s.autos - s.base.autos) >= 0.005);
+  show("vmt", Math.round(s.vmt).toLocaleString(), Math.round(s.base.vmt).toLocaleString(), Math.abs(s.vmt - s.base.vmt) >= 1);
+  show("trips", Math.round(s.trips).toLocaleString(), Math.round(s.base.trips).toLocaleString(), Math.abs(s.trips - s.base.trips) >= 1);
+
+  const bar = (x, label) => {
+    const scale = Math.max(100, (x.h + x.t) / x.inc * 100 + 5);  // % of income at the bar's right edge
+    const w = v => v / x.inc * 100 / scale * 100;
+    let left = 0;
+    const seg = (v, col) => { const html = `<span style="left:${left}%;width:${w(v)}%;background:${col}"></span>`; left += w(v); return html; };
+    return `<div class="sub" style="margin-top:12px">${label}: <b class="num">${pct((x.h + x.t) / x.inc * 100)}</b> of income on H+T</div>
+      <div class="bar">${seg(x.h, "var(--house)")}${seg(x.own, "var(--own)")}${seg(x.drive, "var(--drive)")}${seg(x.transit, "var(--transit)")}
+      <span class="tick" style="left:${45 / scale * 100}%"><b>45%</b></span><span class="tick" style="left:${100 / scale * 100}%"><b>100%</b></span></div>`;
+  };
+  document.getElementById("bars").innerHTML = bar(b, "Model") + bar(r, "Your scenario") +
+    `<div class="keys"><span><i style="background:var(--house)"></i>Housing</span><span><i style="background:var(--own)"></i>Owning cars</span><span><i style="background:var(--drive)"></i>Driving</span><span><i style="background:var(--transit)"></i>Transit</span></div>`;
+
+  const row = (name, bv, sv, f = usd) => `<tr><td>${name}</td><td class="num">${f(bv)}</td><td class="num">${f(sv)}</td><td class="num">${sv - bv >= 0 ? "+" : "−"}${f(Math.abs(sv - bv))}</td></tr>`;
+  document.getElementById("table").innerHTML = `<table>
+    <tr><th>Per year</th><th>Model</th><th>Scenario</th><th>Change</th></tr>
+    ${row("Housing", b.h, r.h)}
+    ${row("Owning cars", b.own, r.own)}
+    ${row("Driving", b.drive, r.drive)}
+    ${row("Transit", b.transit, r.transit)}
+    ${row("<b>Transportation (T)</b>", b.t, r.t)}
+    ${row("<b>H + T</b>", b.h + b.t, r.h + r.t)}
+    ${row("H + T, % of income", (b.h + b.t) / b.inc * 100, (r.h + r.t) / r.inc * 100, pct)}
+    </table>
+    <div class="sub">Unit costs: ${usd(r.c.auto)} per car per year · $${r.c.mile.toFixed(3)} per mile · $${s.tripCost.toFixed(2)} per transit trip</div>`;
+}
+
+fetch("data/boston_lai_tracts.geojson").then(r => r.json()).then(data => {
+  features = data.features;
+  // Per-car and per-mile costs are set by LAI's income bin (constant across tracts); read them from the data.
+  const byBin = {};
+  for (const f of features) for (const row of f.properties.p) {
+    if (row[AUTOS] > 0 && row[VMT] > 0) (byBin[row[BIN]] ??= []).push(row);
+  }
+  for (const [bin, rows] of Object.entries(byBin)) {
+    binCost[bin] = { auto: median(rows.map(r => r[CAUTO] / r[AUTOS])), mile: median(rows.map(r => r[CVMT] / r[VMT])) };
+  }
+  const allTrips = features.flatMap(f => f.properties.p.filter(r => r[TRIPS] > 0).map(r => r[CTRANSIT] / r[TRIPS]));
+  tripCost = PROFILES.map((_, i) => {
+    const xs = features.map(f => f.properties.p[i]).filter(r => r[TRIPS] > 0).map(r => r[CTRANSIT] / r[TRIPS]);
+    return median(xs.length ? xs : allTrips);
+  });
+  // Self-check: the sliders' cost formula must reproduce LAI's T for every tract and profile at model values.
+  let worst = 0;
+  for (const f of features) f.properties.p.forEach(row => {
+    const s = { inc: row[INC], hmo: row[HMO], autos: row[AUTOS], vmt: row[VMT], trips: row[TRIPS],
+                tripCost: row[TRIPS] > 0 ? row[CTRANSIT] / row[TRIPS] : 0 };
+    worst = Math.max(worst, Math.abs(compute(s).t - (row[CAUTO] + row[CVMT] + row[CTRANSIT])));
+  });
+  console.assert(worst < 25, "T reconstruction off by $" + worst.toFixed(0));
+  console.log("max T reconstruction error: $" + worst.toFixed(2));
+
+  layer = L.geoJSON(data, { onEachFeature: (f, l) => l.on("click", () => select(f)) }).addTo(map);
+  map.fitBounds(layer.getBounds());
+  restyle();
+});
+profileSel.addEventListener("change", () => { profile = +profileSel.value; restyle(); if (selected) select(selected); });
+metricSel.addEventListener("change", restyle);
+</script>
+</body>
+</html>
