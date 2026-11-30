@@ -24,13 +24,13 @@
     <dl class="glance">
       <dt>Source</dt><dd><b>HUD/DOT Location Affordability Index, v3</b> (LAI)</dd>
       <dt>Data years</dt><dd>2012–2016 American Community Survey, in 2016 dollars; switchable to <a href="#y2026">estimated 2026 dollars</a></dd>
-      <dt>Unit</dt><dd>904 census tracts, Massachusetts part of the Boston metro</dd>
+      <dt>Unit</dt><dd>1,460 census tracts covering Massachusetts, in nine LAI regions; 2026 dollars for the 904 Greater Boston tracts only</dd>
       <dt>Household</dt><dd>Eight standard profiles, not actual residents</dd>
     </dl>
   </div>
   <figure>
     <svg id="tracts" role="img" aria-label="Map of the 904 census tracts in the explorer, shaded by county: Middlesex 317, Suffolk 195, Essex 162, Norfolk 130, Plymouth 100." viewBox="0 0 720 760"></svg>
-    <figcaption>The study area: 904 tracts in five Massachusetts counties, with each county's tract count. The metro area's 89 New Hampshire tracts are not included.</figcaption>
+    <figcaption>Greater Boston: 904 tracts in five Massachusetts counties, with each county's tract count. The metro area's 89 New Hampshire tracts are not included. The explorer also covers the rest of Massachusetts in eight more regions.</figcaption>
   </figure>
   <ol class="contents" aria-label="Contents">
     <li><a href="#sources">Sources</a></li>
@@ -73,7 +73,7 @@
   <div class="body">
     <ol class="steps">
       <li><b>LAI model</b><span>HUD, DOT and CNT fit regressions nationwide, then predict H and T for eight households in every tract.</span></li>
-      <li><b>Download</b><span>Fetches the 904 Boston-area tracts, keeps nine fields per household, checks the totals, saves them as GeoJSON.</span></li>
+      <li><b>Download</b><span>Fetches all 1,460 populated Massachusetts tracts, keeps nine fields per household, checks the totals, saves them as GeoJSON.</span></li>
       <li><b>Page start-up</b><span>Recovers LAI's unit costs from the data and confirms they rebuild every T.</span></li>
       <li><b>Map and panel</b><span>Colors tracts by the chosen measure; sliders recompute H+T from the unit costs.</span></li>
     </ol>
@@ -309,14 +309,14 @@ cost per trip  agency revenue ÷ trips in urbanized area     NTD 2014</span></di
 </section>
 
 <section class="sec" id="extract">
-  <header><span class="no">4</span><h2>Extracting the Boston data</h2><p>Downloaded once from HUD's public map service.</p></header>
+  <header><span class="no">4</span><h2>Extracting the Massachusetts data</h2><p>Downloaded once from HUD's public map service.</p></header>
   <div class="body">
     <ol>
-      <li><b>Query</b> the LAI v3 ArcGIS FeatureServer with <code>GEOID LIKE '25%' AND area_stfid = 14460</code>: Massachusetts tracts in the Boston–Cambridge–Newton metro (CBSA 14460). That keeps 904 of the metro's 993 tracts.</li>
-      <li><b>Geometry</b> in WGS84, 5-decimal coordinates, simplified by the server at 0.0002° (about 20 m). File size: 1.3 MB.</li>
+      <li><b>Query</b> the LAI v3 ArcGIS FeatureServer with <code>GEOID LIKE '25%'</code>: every Massachusetts tract, 1,475 of them, paged 1,000 at a time. LAI's <code>area_stfid</code> gives each tract's region: the metro (CBSA) whose median income sets the household incomes, or the county for Nantucket. Greater Boston is the Massachusetts part of the Boston–Cambridge–Newton metro (CBSA 14460): 904 of the metro's 993 tracts. The map's region menu shows one region at a time, with color classes computed within it.</li>
+      <li><b>Geometry</b> in WGS84, 5-decimal coordinates, simplified by the server at 0.0002° (about 20 m). File size: 2.4 MB.</li>
       <li><b>Check</b> that the three cost parts sum to LAI's published <code>t_cost</code> within $1, and that combined housing equals the renter-share-weighted mean of renter and owner housing within $1, for every tract and household.</li>
-      <li><b>Drop</b> tracts with no geometry or any missing value (water, parkland). None of the 904 were dropped.</li>
-      <li><b>Write</b> one GeoJSON file. Each tract carries <code>geoid</code>, <code>county</code> and <code>p</code>, eight rows of nine numbers, one row per household. It also carries <code>rent</code>, the renter share, and <code>hr</code>, each household's renter housing cost; only the <a href="#y2026">2026 conversion</a> uses them.</li>
+      <li><b>Drop</b> tracts with no geometry or any missing value (water, parkland). 15 of the 1,475 were dropped; none in Greater Boston.</li>
+      <li><b>Write</b> one GeoJSON file. Each tract carries <code>geoid</code>, <code>county</code>, <code>region</code> and <code>p</code>, eight rows of nine numbers, one row per household. It also carries <code>rent</code>, the renter share, and <code>hr</code>, each household's renter housing cost; only the <a href="#y2026">2026 conversion</a> uses them. That conversion uses Boston-metro factors, so the map offers it for Greater Boston only.</li>
     </ol>
 
     <figure class="record" aria-labelledby="rec-cap">
@@ -377,14 +377,14 @@ cost per trip  agency revenue ÷ trips in urbanized area     NTD 2014</span></di
       <li><b>Income:</b> the tract's ACS median household income (LAI's <code>median_hh_income</code>). It ignores the household picker, because LAI holds each household's income fixed region-wide. Three tracts without a published median are grey.</li>
       <li><b>Cars</b> and <b>Miles driven</b> as published.</li>
     </ul>
-    <p>The 904 tracts are split into seven classes with equal numbers of tracts. Tied values merge classes, so a legend can show fewer than seven. Tracts are not weighted by population.</p>
+    <p>The selected region's tracts (all 1,460 for All Massachusetts) are split into seven classes with equal numbers of tracts. Tied values merge classes, so a legend can show fewer than seven. Tracts are not weighted by population.</p>
 
     <h3>Unit costs recovered from the data</h3>
     <p>The sliders need LAI's unit costs. Rather than re-implement LAI's formulas, the page reads them back out of the published outputs:</p>
     <ul>
       <li><b>Per car and per mile:</b> the median of <code>auto_own_cost ÷ cars</code> and <code>vmt_cost ÷ miles</code> within each income group. They are constant across the region, so the median recovers them exactly.</li>
       <li><b>Per transit trip:</b> the tract's own <code>transit_cost ÷ transit_trips</code>; tracts with no modeled trips use that household's median.</li>
-      <li><b>Income group</b> of a slider income: divide by 1.0576514, then apply LAI's group edges. This reproduces the published group for all 7,232 tract–household rows.</li>
+      <li><b>Income group</b> of a slider income: divide by 1.1, then apply LAI's group edges (2010 dollars). Any divisor from 1.0996 to 1.1178 reproduces the published group for all 11,680 tract–household rows; LAI's cost factor 1.0576514 only works for the Greater Boston rows.</li>
     </ul>
     <table>
       <thead><tr><th>Group</th><th class="r">Income, 2016 $</th><th class="r">Per car, per year</th><th class="r">Per mile</th></tr></thead>
@@ -400,7 +400,7 @@ cost per trip  agency revenue ÷ trips in urbanized area     NTD 2014</span></di
     <p class="note">LAI's published outputs do not exactly match its documented formula. Per-car costs run about 4.5% above the methodology's Table 13 totals × 1.0576514; per-mile costs are within about 1% of the formula without that inflation factor. The map follows the published outputs.</p>
 
     <h3>Self-check</h3>
-    <p>An automated test rebuilds T from the recovered unit costs for all 904 tracts × 8 households and requires each to land within $25 of LAI's value, and each income in its published group. It repeats the T check on the 2026 figures, checks that the conversion with every factor at 1 changes nothing, and checks that renter and owner housing are inflated separately. All pass.</p>
+    <p>An automated test rebuilds T from the recovered unit costs for all 1,460 tracts × 8 households and requires each to land within $25 of LAI's value, and each income in its published group. It repeats the T check on the 2026 figures, checks that the conversion with every factor at 1 changes nothing, and checks that renter and owner housing are inflated separately. All pass.</p>
 
     <h3>The scenario sliders</h3>
 <div class="formula">H       = monthly housing cost × 12

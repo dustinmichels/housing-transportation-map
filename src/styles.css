@@ -36,6 +36,7 @@ h1, h2, h3 { margin: 0; }
 .opt:has(input:focus-visible), .chip:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
 .opt:has(input:disabled) { opacity: .4; cursor: not-allowed; }
 .opt:has(input:disabled):hover { background: none; border-color: transparent; }
+.chip:has(input:disabled) { opacity: .4; cursor: not-allowed; }
 
 .chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .chip span { display: inline-block; padding: 5px 12px; border: 1px solid var(--rule); border-radius: 999px; background: #fff; cursor: pointer; font-size: 13px; transition: background .12s, color .12s; }

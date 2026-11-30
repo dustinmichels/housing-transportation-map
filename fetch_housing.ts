@@ -17,6 +17,7 @@
  * land-area share × housing units; zips map to 2020 tracts by land-area share.
  */
 import { AREA, LAYER, arcgis } from "./fetch_lai.ts";
+import { BOSTON } from "./src/model.js";
 
 const OUT = `${import.meta.dir}/data/housing_2026.json`;
 const ACS = (t: string) => `https://www2.census.gov/programs-surveys/acs/summary_file/2024/table-based-SF/data/5YRData/acsdt5y2024-${t}.dat`;
@@ -81,7 +82,7 @@ const inMA = (geo: string) => geo.startsWith("1400000US25") || geo === "310M700U
 
 const [lai, b25064, b25058, b25088, b25001, t20t10, z20, zori, zhvi, rate15, rate26, cpi15, cpi24, cpi26] = await Promise.all([
   arcgis<{ GEOID: string; median_gross_rent: Num; median_smoc_mortgage: Num }>(LAYER, {
-    where: AREA, outFields: "GEOID,median_gross_rent,median_smoc_mortgage", returnGeometry: "false",
+    where: `${AREA} AND area_stfid = ${BOSTON}`, outFields: "GEOID,median_gross_rent,median_smoc_mortgage", returnGeometry: "false", orderByFields: "GEOID",
   }),
   acs("b25064", inMA), // median gross rent
   acs("b25058", inMA), // median contract rent

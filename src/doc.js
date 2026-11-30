@@ -1,19 +1,20 @@
 import { ArrowLeft, createIcons } from "lucide";
+import { BOSTON } from "./model.js";
 
 createIcons({ icons: { ArrowLeft } });
 
-// Locator map for the methodology page: the 904 tracts, shaded by county, drawn as plain SVG.
+// Locator map for the methodology page: the 904 Boston-region tracts, shaded by county, drawn as plain SVG.
 const COUNTIES = { "017": "Middlesex", "025": "Suffolk", "009": "Essex", "021": "Norfolk", "023": "Plymouth" };
 const FILLS = { "009": "#d7e1d1", "017": "#c7d5c0", "021": "#dbe4d5", "023": "#cbd8c4", "025": "#b4c6ac" };
 const W = 720;
-const BOSTON = [-71.0589, 42.3601];
+const BOSTON_XY = [-71.0589, 42.3601];
 
 // Only the methodology page has the locator map; other doc pages share the tooltips below.
 const svg = document.getElementById("tracts");
 if (svg) await drawLocator(svg);
 
 async function drawLocator(svg) {
-  const { features } = await fetch("data/boston_lai_tracts.geojson").then(r => r.json());
+  const features = (await fetch("data/lai_tracts.geojson").then(r => r.json())).features.filter(f => f.properties.region === BOSTON);
   const polys = f => f.geometry.type === "Polygon" ? [f.geometry.coordinates] : f.geometry.coordinates;
 
   let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
@@ -53,7 +54,7 @@ async function drawLocator(svg) {
     sp.setAttribute("class", "n"); sp.textContent = n[c];
     t.appendChild(sp);
   }
-  const [bx, by] = px(BOSTON);
+  const [bx, by] = px(BOSTON_XY);
   el("circle", { cx: bx.toFixed(1), cy: by.toFixed(1), r: 3, class: "city" });
   el("text", { x: (bx + 7).toFixed(1), y: (by - 6).toFixed(1), class: "city-label" }, "Boston");
 }

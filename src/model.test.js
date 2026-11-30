@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
-import { R, TO_2026, binOf, compute, convert, deriveCosts } from "./model.js";
+import { BOSTON, R, TO_2026, binOf, compute, convert, deriveCosts } from "./model.js";
 
-const { features } = await Bun.file(`${import.meta.dir}/../data/boston_lai_tracts.geojson`).json();
+const { features } = await Bun.file(`${import.meta.dir}/../data/lai_tracts.geojson`).json();
 const rows = features.flatMap(f => f.properties.p);
 
 // Largest gap between the slider formula and each row's published (or converted) T.
@@ -22,6 +22,11 @@ test("income binning reproduces LAI's published income_bin", () => {
 
 test("slider cost formula reproduces LAI's T at model values", () => {
   expect(worstT(features)).toBeLessThan(25);
+});
+
+test("each view's unit costs cover all five income groups, so any slider income has a car cost", () => {
+  const boston = features.filter(f => f.properties.region === BOSTON);
+  for (const fs of [features, convert(boston, TO_2026)]) expect(Object.keys(deriveCosts(fs).binCost)).toEqual(["1", "2", "3", "4", "5"]);
 });
 
 test("2026 conversion with unit factors and LAI's gas price changes nothing", () => {
@@ -48,9 +53,9 @@ test("per-tract housing factors scale only that tract's renter and owner parts",
   }));
 });
 
-test("housing_2026.json has positive factors for every tract in both views", async () => {
+test("housing_2026.json has positive factors for every Boston-region tract in both views", async () => {
   const h = await Bun.file(`${import.meta.dir}/../data/housing_2026.json`).json();
-  for (const view of [h.residents, h.market]) for (const f of features) {
+  for (const view of [h.residents, h.market]) for (const f of features.filter(f => f.properties.region === BOSTON)) {
     for (const v of view[f.properties.geoid]) expect(v).toBeGreaterThan(0);
   }
 });

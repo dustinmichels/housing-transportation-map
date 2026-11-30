@@ -3,7 +3,7 @@ import "maplibre-gl/dist/maplibre-gl.css";
 // The bundler can't follow maplibre's import.meta.url worker lookup; ship the worker as an asset instead.
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs" with { type: "file" };
 maplibregl.setWorkerUrl(workerUrl);
-import { COUNTY, METRICS, PROFILES, R, TO_2026, baseline, compute, convert, deriveCosts, metricValue } from "./model.js";
+import { BOSTON, COUNTY, METRICS, PROFILES, R, REGIONS, TO_2026, baseline, compute, convert, deriveCosts, metricValue } from "./model.js";
 import { BookOpen, Car, ChartLine, ExternalLink, House, RotateCcw, X, createIcons } from "lucide";
 
 const drawIcons = root => createIcons({ icons: { BookOpen, Car, ChartLine, ExternalLink, House, RotateCcw, X }, root });
@@ -15,7 +15,10 @@ const usd = v => "$" + Math.round(v).toLocaleString();
 const pct = v => v.toFixed(1) + "%";
 
 let features, costs, selected = null, state = null, hovered = null;
-let profile = 0, metric = "ht", incF = 1, yrTag = "";
+let profile = 0, metric = "ht", incF = 1, yrTag = "", year = "2016";
+// ?region= is a REGIONS code or "all"; anything else falls back to Boston.
+const qRegion = new URLSearchParams(location.search).get("region");
+let region = qRegion === "all" ? "all" : REGIONS.find(([v]) => String(v) === qRegion)?.[0] ?? BOSTON;
 const byId = new Map();
 
 // ---- Sidebar menu ----
@@ -38,11 +41,14 @@ $("year").addEventListener("change", e => {
   setYear(e.target.value);
   restyle(); if (selected) select(byId.get(selected.properties.geoid));
 });
+$("region").innerHTML = [...REGIONS, ["all", "All Massachusetts"]].map(([v, name]) => `<option value="${v}">${name}</option>`).join("");
+$("region").value = region;
+$("region").addEventListener("change", e => setRegion(e.target.value === "all" ? "all" : +e.target.value));
 
 // ---- Map ----
 const map = new maplibregl.Map({
   container: "map",
-  style: "https://basemaps.cartocdn.com/gl/positron-gl-style/style.json",
+  style: "https://tiles.openfreemap.org/styles/positron",
   center: [-71.06, 42.36], zoom: 9, attributionControl: { compact: true },
 });
 map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right");
@@ -52,37 +58,58 @@ const placeName = ({ properties: p }) => `${p.town}, ${COUNTY[p.county]} Co.`;
 const tractNo = ({ properties: { geoid: g } }) => `Tract ${+g.slice(5, 9)}${g.slice(9) === "00" ? "" : "." + g.slice(9)}`;
 
 const [data, housing] = await Promise.all([
-  fetch("data/boston_lai_tracts.geojson").then(r => r.json()),
+  fetch("data/lai_tracts.geojson").then(r => r.json()),
   fetch("data/housing_2026.json").then(r => r.json()),
   map.once("load"),
 ]);
 // 2026: current residents' costs, growing at each tract's own ACS rate. market: housing at what a household moving in pays.
+// Both exist for the Boston region only: the factors are Boston-metro ones.
+const boston = data.features.filter(f => f.properties.region === BOSTON);
 const lai = {
   2016: data.features,
-  2026: convert(data.features, TO_2026, housing.residents),
-  market: convert(data.features, { ...TO_2026, rent: 1, own: 1 }, housing.market),
+  2026: convert(boston, TO_2026, housing.residents),
+  market: convert(boston, { ...TO_2026, rent: 1, own: 1 }, housing.market),
 };
 setYear("2016");
 
-// Swap in tracts in LAI's dollars or one of the estimated 2026 views; unit costs are re-derived from them.
+// Swap in the region's tracts in LAI's dollars or one of the estimated 2026 views; unit costs are re-derived from them.
 function setYear(mode) {
-  features = lai[mode];
+  year = mode;
+  for (const i of $("year").querySelectorAll("input")) i.disabled = region !== BOSTON && i.value !== "2016";
+  features = lai[mode].filter(f => region === "all" || f.properties.region === region);
   incF = mode === "2016" ? 1 : TO_2026.inc;
   yrTag = { 2016: "", 2026: " · est. 2026 $, residents", market: " · est. 2026 $, moving in" }[mode];
   for (const f of features) byId.set(f.properties.geoid, f);
-  costs = deriveCosts(features);
-  // LAI fixes each profile's income region-wide, so any tract shows it.
-  PROFILES.forEach((_, i) => { $(`inc-${i}`).textContent = usd(features[0].properties.p[i][R.INC]); });
+  // Per-car/per-mile costs are LAI-wide, but small regions lack some income groups (Worcester has no group 5),
+  // so take them from the whole view; trip-cost medians stay regional.
+  costs = { binCost: deriveCosts(lai[mode]).binCost, tripCost: deriveCosts(features).tripCost };
+  // LAI fixes each profile's income region-wide, so any tract in the region shows it.
+  PROFILES.forEach((_, i) => { $(`inc-${i}`).textContent = region === "all" ? "varies" : usd(features[0].properties.p[i][R.INC]); });
+}
+
+const regionFilter = r => r === "all" ? null : ["==", ["get", "region"], r];
+function setRegion(r) {
+  region = r;
+  const url = new URL(location.href);
+  if (r === BOSTON) url.searchParams.delete("region"); else url.searchParams.set("region", r);
+  history.replaceState(null, "", url);
+  if (r !== BOSTON && year !== "2016") $("year").querySelector("[value='2016']").checked = true;
+  setYear(r === BOSTON ? year : "2016");
+  for (const id of ["fill", "edges"]) map.setFilter(id, regionFilter(r));
+  if (selected && r !== "all" && selected.properties.region !== r) close();
+  else if (selected) select(byId.get(selected.properties.geoid));
+  map.fitBounds(boundsOf(features), { padding: 24 });
+  restyle();
 }
 
 // Tracts go under the basemap's labels so place names stay readable.
 const beforeLabels = map.getStyle().layers.find(l => l.type === "symbol")?.id;
 map.addSource("tracts", { type: "geojson", data, promoteId: "geoid" });
-map.addLayer({ id: "fill", type: "fill", source: "tracts", paint: {
+map.addLayer({ id: "fill", type: "fill", source: "tracts", filter: regionFilter(region), paint: {
   "fill-color": COLORS[0],
   "fill-opacity": ["case", ["boolean", ["feature-state", "hover"], false], 0.95, 0.78],
 } }, beforeLabels);
-map.addLayer({ id: "edges", type: "line", source: "tracts", paint: { "line-color": "#fff", "line-width": 0.5 } }, beforeLabels);
+map.addLayer({ id: "edges", type: "line", source: "tracts", filter: regionFilter(region), paint: { "line-color": "#fff", "line-width": 0.5 } }, beforeLabels);
 // Selection sits above everything (labels included); white halo keeps it visible on dark fills.
 const none = ["==", ["get", "geoid"], ""];
 const join = { "line-join": "round", "line-cap": "round" };
@@ -90,41 +117,12 @@ map.addLayer({ id: "selected-halo", type: "line", source: "tracts", filter: none
   paint: { "line-color": "#fff", "line-width": 6 } });
 map.addLayer({ id: "selected", type: "line", source: "tracts", filter: none, layout: join,
   paint: { "line-color": "#1e2721", "line-width": 2.5 } });
-// Road layers (roads, rail, road names): CARTO styles use "roads", OpenMapTiles styles "transportation*". Lines are lifted above the tract fill so they read when on.
-const isRoad = l => ["roads", "transportation", "transportation_name"].includes(l["source-layer"]);
+// Road layers (roads, rail, road names) in the OpenMapTiles schema. Lines are lifted above the tract fill so they read when on.
+const isRoad = l => ["transportation", "transportation_name"].includes(l["source-layer"]);
 const showRoads = on => { for (const l of map.getStyle().layers) if (isRoad(l)) map.setLayoutProperty(l.id, "visibility", on ? "visible" : "none"); };
 for (const l of map.getStyle().layers) if (isRoad(l) && l.type === "line") map.moveLayer(l.id, beforeLabels);
 showRoads(false);
 $("roads").addEventListener("change", e => showRoads(e.target.checked));
-
-// Basemap switch: setStyle drops our sources/layers, so transformStyle carries them over in the same stacking as above.
-const ESRI_SAT = { version: 8, sources: { sat: { type: "raster", tileSize: 256, attribution: "Imagery © Esri, Maxar, Earthstar Geographics",
-  tiles: ["https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"] } },
-  layers: [{ id: "sat", type: "raster", source: "sat" }] };
-const BASEMAPS = {
-  positron: "https://basemaps.cartocdn.com/gl/positron-gl-style/style.json",
-  voyager: "https://basemaps.cartocdn.com/gl/voyager-gl-style/style.json",
-  dark: "https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json",
-  liberty: "https://tiles.openfreemap.org/styles/liberty",
-  "ofm-bright": "https://tiles.openfreemap.org/styles/bright",
-  "ofm-positron": "https://tiles.openfreemap.org/styles/positron",
-  "ofm-dark": "https://tiles.openfreemap.org/styles/dark",
-  "ofm-fiord": "https://tiles.openfreemap.org/styles/fiord",
-  satellite: ESRI_SAT,
-};
-const OWN = ["tracts", "transit", "gateway", "area"], ON_TOP = ["selected-halo", "selected"];
-$("basemap").addEventListener("change", e => map.setStyle(BASEMAPS[e.target.value], { transformStyle: (prev, next) => {
-  const mine = prev.layers.filter(l => OWN.includes(l.source));
-  const vis = $("roads").checked ? "visible" : "none";
-  const base = next.layers.map(l => isRoad(l) ? { ...l, layout: { ...l.layout, visibility: vis } } : l);
-  const roadLines = base.filter(l => isRoad(l) && l.type === "line");
-  const rest = base.filter(l => !roadLines.includes(l));
-  const at = rest.findIndex(l => l.type === "symbol");
-  const under = [...mine.slice(0, 2), ...roadLines, ...mine.filter(l => !ON_TOP.includes(l.id)).slice(2)];
-  rest.splice(at < 0 ? rest.length : at, 0, ...under);
-  return { ...next, sources: { ...next.sources, ...Object.fromEntries(OWN.map(s => [s, prev.sources[s]])) },
-    layers: [...rest, ...mine.filter(l => ON_TOP.includes(l.id))] };
-} }));
 
 // MBTA rail (fetch_transit.ts), above roads, under labels. Official line colors; commuter rail drawn thinner, underneath.
 const LINE_COLORS = { RED: "#da291c", ORANGE: "#ed8b00", BLUE: "#003da5", GREEN: "#00843d", CR: "#80276c" };
@@ -160,17 +158,22 @@ map.addSource("area", { type: "geojson", data: new URL("data/study_area.geojson"
 map.addLayer({ id: "area", type: "line", source: "area", layout: join,
   paint: { "line-color": "#1e2721", "line-width": 1.5, "line-opacity": 0.7 } }, beforeLabels);
 
-const bounds = new maplibregl.LngLatBounds();
-for (const f of features) {
-  const polys = f.geometry.type === "Polygon" ? [f.geometry.coordinates] : f.geometry.coordinates;
-  for (const poly of polys) for (const pt of poly[0]) bounds.extend(pt);
+function boundsOf(fs) {
+  const b = new maplibregl.LngLatBounds();
+  for (const f of fs) {
+    const polys = f.geometry.type === "Polygon" ? [f.geometry.coordinates] : f.geometry.coordinates;
+    for (const poly of polys) for (const pt of poly[0]) b.extend(pt);
+  }
+  return b;
 }
+const bounds = boundsOf(data.features);
 map.fitBounds(bounds, { padding: 24, duration: 0 });
-// Keep the view near the region: pan limited to the data extent plus a margin, zoom out at most 1.5 levels past the fit.
+// Keep the view near the state: pan limited to the data extent plus a margin, zoom out at most 1.5 levels past the fit.
 // Margin must cover the zoom-out: bounds 3x the extent ≈ 2^1.58, so maxBounds doesn't clamp before minZoom does.
 const [w, s, e, n] = bounds.toArray().flat(), dx = e - w, dy = n - s;
 map.setMaxBounds([[w - dx, s - dy], [e + dx, n + dy]]);
 map.setMinZoom(map.getZoom() - 1.5);
+map.fitBounds(boundsOf(features), { padding: 24, duration: 0 });
 
 const setHover = id => {
   if (hovered === id) return;

@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Boston-area housing + transportation costs: what-if explorer</title>
+    <title>Massachusetts housing + transportation costs: what-if explorer</title>
     <link rel="icon" type="image/svg+xml" href="./src/favicon.svg" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link
@@ -16,9 +16,9 @@
     <div class="app">
       <nav class="sidebar" aria-label="Map controls">
         <header class="brand">
-          <span class="eyebrow">Boston area · census tracts</span>
+          <span class="eyebrow">Massachusetts · census tracts</span>
           <h1>Housing + Transportation</h1>
-          <p class="sub">Costs for the Greater Boston area</p>
+          <p class="sub">Costs across Massachusetts, by region</p>
         </header>
 
         <section>
@@ -38,7 +38,7 @@
             <label class="chip"><input type="radio" name="year" value="2026" /><span>2026, residents</span></label>
             <label class="chip"><input type="radio" name="year" value="market" /><span>2026, moving in</span></label>
           </div>
-          <p class="note">Residents: what current tenants and owners pay. Moving in: today's asking rents and buying costs. Cars and driving stay as modeled. <a href="methodology.html#y2026">How</a></p>
+          <p class="note">Residents: what current tenants and owners pay. Moving in: today's asking rents and buying costs. Cars and driving stay as modeled. 2026 views cover Greater Boston only. <a href="methodology.html#y2026">How</a></p>
         </section>
 
         <footer class="source">
@@ -58,19 +58,7 @@
 
       <main id="map" aria-label="Map of census tracts">
         <div class="map-toggles">
-          <label class="toggle map-toggle">Basemap
-            <select id="basemap">
-              <option value="positron">Positron</option>
-              <option value="voyager">Voyager</option>
-              <option value="dark">Dark Matter</option>
-              <option value="liberty">OpenFreeMap Liberty</option>
-              <option value="ofm-bright">OpenFreeMap Bright</option>
-              <option value="ofm-positron">OpenFreeMap Positron</option>
-              <option value="ofm-dark">OpenFreeMap Dark</option>
-              <option value="ofm-fiord">OpenFreeMap Fiord</option>
-              <option value="satellite">Satellite (Esri)</option>
-            </select>
-          </label>
+          <label class="toggle map-toggle">Region <select id="region"></select></label>
           <label class="toggle map-toggle"><input type="checkbox" id="roads" /> Roads and rail</label>
           <label class="toggle map-toggle"><input type="checkbox" id="transit" /> MBTA lines</label>
           <label class="toggle map-toggle"><input type="checkbox" id="gateway" /> Gateway Cities</label>

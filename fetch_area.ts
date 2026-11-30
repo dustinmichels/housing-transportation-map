@@ -1,6 +1,6 @@
 /**
- * Outline of the data area: every LAI tract fetch_lai.ts queries (MA part of CBSA 14460, i.e. Essex,
- * Middlesex, Norfolk, Plymouth and Suffolk counties), including unpopulated ones, so parks don't leave holes.
+ * Outline of the data area: every LAI tract fetch_lai.ts queries (all of Massachusetts), including unpopulated
+ * ones, so parks don't leave holes.
  * LAI tracts are shoreline-clipped, unlike TIGER counties, whose legal edges run into the ocean.
  * Dissolves by dropping edges two tracts share; what's left is the outer boundary.
  * Writes viz/data/study_area.geojson (one MultiLineString): `bun viz/fetch_area.ts`.
@@ -8,8 +8,8 @@
 import { LAYER, AREA, arcgis, save } from "./fetch_lai.ts";
 
 type Pt = number[];
-// No maxAllowableOffset: per-feature simplification would break shared edges. Under 1000 tracts: one page.
-const src = await arcgis(LAYER, { where: AREA, outFields: "GEOID", outSR: 4326, geometryPrecision: 5 });
+// No maxAllowableOffset: per-feature simplification would break shared edges.
+const src = await arcgis(LAYER, { where: AREA, outFields: "GEOID", outSR: 4326, geometryPrecision: 5, orderByFields: "GEOID" });
 
 const rings = src.flatMap(f => {
   const g = f.geometry as { type: string; coordinates: Pt[][] | Pt[][][] };

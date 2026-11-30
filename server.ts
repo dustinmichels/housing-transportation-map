@@ -9,7 +9,7 @@ const server = Bun.serve({
   routes: {
     "/": index,
     "/methodology.html": methodology,
-    "/data/boston_lai_tracts.geojson": () => new Response(data("boston_lai_tracts.geojson")),
+    "/data/lai_tracts.geojson": () => new Response(data("lai_tracts.geojson")),
     "/data/mbta_lines.geojson": () => new Response(data("mbta_lines.geojson")),
     "/data/gateway_cities.geojson": () => new Response(data("gateway_cities.geojson")),
     "/data/study_area.geojson": () => new Response(data("study_area.geojson")),

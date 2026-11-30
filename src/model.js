@@ -12,7 +12,18 @@ export const PROFILES = [
   { name: "Dual-professional family", detail: "150% AMI · 4 people · 2 commuters" },
 ];
 
-export const COUNTY = { "009": "Essex", "017": "Middlesex", "021": "Norfolk", "023": "Plymouth", "025": "Suffolk" };
+export const COUNTY = {
+  "001": "Barnstable", "003": "Berkshire", "005": "Bristol", "007": "Dukes", "009": "Essex", "011": "Franklin", "013": "Hampden",
+  "015": "Hampshire", "017": "Middlesex", "019": "Nantucket", "021": "Norfolk", "023": "Plymouth", "025": "Suffolk", "027": "Worcester",
+};
+
+// LAI regions (tract `region`, LAI's area_stfid: CBSA code, or county code for Nantucket), in menu order.
+// Household profile incomes are set per region. Only Boston has 2026 factors (TO_2026, fetch_housing.ts).
+export const BOSTON = 14460;
+export const REGIONS = [
+  [BOSTON, "Greater Boston"], [49340, "Worcester"], [39300, "Bristol Co. (Providence metro)"], [44140, "Springfield"],
+  [12700, "Cape Cod"], [38340, "Berkshires"], [24640, "Franklin Co."], [47240, "Martha's Vineyard"], [25019, "Nantucket"],
+];
 
 // Row layout written by fetch_lai.ts.
 export const R = { INC: 0, HMO: 1, AUTOS: 2, VMT: 3, TRIPS: 4, CAUTO: 5, CVMT: 6, CTRANSIT: 7, BIN: 8 };
@@ -29,10 +40,10 @@ export const METRICS = {
 };
 
 // LAI v3 auto-cost income groups: <$20k, 20-40k, 40-60k, 60-100k, $100k+ (methodology Table 13), stated in
-// pre-2016 dollars; LAI inflates costs by 1.0576514 to 2016, so deflate income before binning. This
-// reproduces every profile's published income_bin (e.g. $105,042 -> group 4).
+// 2010 dollars, so deflate income before binning. Every published income_bin statewide is reproduced by any
+// deflator in (1.0996, 1.1178]; 1.1 is about CPI-U 2010 -> 2016. (Boston rows alone also fit LAI's 1.0576514.)
 const BIN_EDGES = [20000, 40000, 60000, 100000];
-export const binOf = inc => 1 + BIN_EDGES.filter(e => inc / 1.0576514 >= e).length;
+export const binOf = inc => 1 + BIN_EDGES.filter(e => inc / 1.1 >= e).length;
 
 const median = xs => { const s = xs.slice().sort((a, b) => a - b); return s[Math.floor(s.length / 2)]; };
 
