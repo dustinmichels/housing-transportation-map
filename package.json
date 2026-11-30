@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "bun server.ts",
     "start": "NODE_ENV=production bun server.ts",
-    "build": "rm -rf dist && bun build ./index.html ./methodology.html --outdir dist --minify && mkdir -p dist/data && cp data/boston_lai_tracts.geojson dist/data/",
+    "build": "rm -rf dist && bun build ./index.html ./methodology.html --outdir dist --minify && mkdir -p dist/data && cp data/*.geojson dist/data/",
     "test": "bun test",
     "fmt": "oxfmt . '!data/**'"
   },

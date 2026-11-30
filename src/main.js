@@ -87,6 +87,21 @@ for (const l of roads) if (l.type === "line") map.moveLayer(l.id, beforeLabels);
 showRoads(false);
 $("roads").addEventListener("change", e => showRoads(e.target.checked));
 
+// MBTA rail (fetch_transit.py), above roads, under labels. Official line colors; commuter rail drawn thinner, underneath.
+const LINE_COLORS = { RED: "#da291c", ORANGE: "#ed8b00", BLUE: "#003da5", GREEN: "#00843d", CR: "#80276c" };
+const isCR = ["==", ["get", "line"], "CR"];
+map.addSource("transit", { type: "geojson", data: new URL("data/mbta_lines.geojson", location.href).href });
+const transitLayout = { ...join, visibility: "none", "line-sort-key": ["case", isCR, 0, 1] };
+map.addLayer({ id: "transit-casing", type: "line", source: "transit", layout: transitLayout,
+  paint: { "line-color": "#fff", "line-width": ["case", isCR, 3.5, 5] } }, beforeLabels);
+map.addLayer({ id: "transit", type: "line", source: "transit", layout: transitLayout, paint: {
+  "line-color": ["match", ["get", "line"], ...Object.entries(LINE_COLORS).flat(), "#666"],
+  "line-width": ["case", isCR, 1.5, 3],
+} }, beforeLabels);
+$("transit").addEventListener("change", e => {
+  for (const id of ["transit-casing", "transit"]) map.setLayoutProperty(id, "visibility", e.target.checked ? "visible" : "none");
+});
+
 const bounds = new maplibregl.LngLatBounds();
 for (const f of features) {
   const polys = f.geometry.type === "Polygon" ? [f.geometry.coordinates] : f.geometry.coordinates;

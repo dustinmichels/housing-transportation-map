@@ -2,14 +2,15 @@
 import index from "./index.html";
 import methodology from "./methodology.html";
 
-const geojson = Bun.file(`${import.meta.dir}/data/boston_lai_tracts.geojson`);
+const data = (f: string) => Bun.file(`${import.meta.dir}/data/${f}`);
 
 const server = Bun.serve({
   port: Number(process.env.PORT ?? 3000),
   routes: {
     "/": index,
     "/methodology.html": methodology,
-    "/data/boston_lai_tracts.geojson": () => new Response(geojson),
+    "/data/boston_lai_tracts.geojson": () => new Response(data("boston_lai_tracts.geojson")),
+    "/data/mbta_lines.geojson": () => new Response(data("mbta_lines.geojson")),
   },
   development: process.env.NODE_ENV !== "production" && { hmr: true, console: true },
 });
