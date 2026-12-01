@@ -67,7 +67,7 @@
         <tr class="group"><td colspan="4">Used inside LAI's model</td></tr>
         <tr><th>American Community Survey, 5-year</th><td>Gross rent, owner costs, cars, transit commute share, household size, commuters, income, tenure, housing stock</td><td>2012–2016</td><td>Training data</td></tr>
         <tr><th>Census TIGER/Line</th><td>Land area and block counts, for density measures</td><td>2016</td><td>Model inputs</td></tr>
-        <tr><th>Census LEHD LODES v7</th><td>Job access indices, job and retail density, median commute distance</td><td>2014</td><td>Model inputs</td></tr>
+        <tr><th>Census LEHD LODES v7</th><td>Job access indices, job and retail density, median commute distance</td><td>2014</td><td>Model inputs; the job access index is also a map option</td></tr>
         <tr><th>Illinois EPA odometer readings</th><td>Miles driven, from 900,000+ VIN-matched vehicles around Chicago and St. Louis</td><td>2013–2015</td><td>Fits the miles-driven model, applied nationally plus 8%</td></tr>
         <tr><th>Consumer Expenditure Survey</th><td>Per-vehicle depreciation, finance, ownership and upkeep costs in five income groups</td><td>2005–2010, 2010 $</td><td>Cost per car and per mile</td></tr>
         <tr><th>EIA gas prices, national fuel economy</th><td>$3.745 per gallon in the Boston region; 21.6 mpg</td><td>2014</td><td>Cost per mile</td></tr>
@@ -219,24 +219,6 @@
       <figcaption>One wrinkle: when the profile is run as an owner, the renter-side inputs keep the tract's real values, and vice versa. That is the only way the actual residents reach the predictions, apart from training.</figcaption>
     </figure>
 
-    <h3>The math, briefly</h3>
-    <p><b>Housing, cars and transit.</b> Each input is put on a common scale: logged or square-rooted if skewed, then turned into a z-score against the national mean <span class="tex">\mu</span> and standard deviation <span class="tex">\sigma</span>. Each outcome is a weighted sum of those scores:</p>
-    <div class="math">\hat z_{\text{outcome}} = \sum_j \beta_j \, z_j, \qquad z_j = \frac{f(x_j) - \mu_j}{\sigma_j}</div>
-    <p>Some of the <span class="tex">z_j</span> are other outcomes: owner and renter housing costs, car counts and transit shares all appear in each other's equations, so the six are solved together as a structural equation model. Undoing the z-score gives the prediction; housing cost was modeled in logs, so <span class="tex">\hat H = e^{\mu + \sigma \hat z}</span>. The model has no measure of transit service itself; transit use is predicted from density, job access and the other tenure's transit use.</p>
-    <p><b>Miles driven.</b> Only Illinois has odometer data, so driving gets its own regression, fitted on 900,000+ vehicles around Chicago and St. Louis. It uses the same inputs plus their pairwise products, and every prediction is raised 8% to match a national travel survey:</p>
-    <div class="math">\widehat{\text{miles}} = 1.08 \Big( \beta_0 + \sum_{i \le j} \beta_{ij} \, x_i x_j \Big)</div>
-    <p><b>Owners and renters.</b> Each tract's renter share <span class="tex">s</span> blends the two runs. LAI does not document this, but its published values match it within $1 in every tract:</p>
-    <div class="math">\text{housing} = s \cdot \text{housing}_{\text{renter}} + (1 - s) \cdot \text{housing}_{\text{owner}}</div>
-    <p><b>Travel in dollars.</b> Predicted cars, miles and transit trips are priced with costs that are the same across the region:</p>
-    <div class="math">T = \text{cars} \cdot c_{\text{car}} + \text{miles} \cdot c_{\text{mile}} + \text{trips} \cdot c_{\text{trip}}</div>
-    <ul>
-      <li><span class="tex">c_{\text{car}}</span>: depreciation, finance and ownership per car, from the Consumer Expenditure Survey, in five income groups.</li>
-      <li><span class="tex">c_{\text{mile}}</span>: gas price ÷ fuel economy, plus upkeep.</li>
-      <li><span class="tex">c_{\text{trip}}</span>: transit agencies' fare revenue ÷ trips in the urbanized area. Trips are shared out by each tract's predicted transit use, so the area's households together pay its fare revenue.</li>
-    </ul>
-    <p><b>The share of income</b> the map shows:</p>
-    <div class="math">\text{H+T} = \frac{H + T}{\text{income}}, \qquad H = 12 \times \text{monthly housing cost}</div>
-
     <details class="more">
       <summary>All inputs and weights (LAI Tables 5 and 6)</summary>
       <p>Each column is one equation; blank cells are inputs that equation leaves out. Inputs marked "own tenure" use the owner value in owner equations and the renter value in renter equations. Weights are in standard deviations: +0.309 means a one-SD rise in the input raises the outcome 0.309 SD, all else equal.</p>
@@ -285,7 +267,7 @@
       <li><b>Geometry</b> in WGS84, 5-decimal coordinates, simplified by the server at 0.0002° (about 20 m). File size: 2.4 MB.</li>
       <li><b>Check</b> that the three cost parts sum to LAI's published <code>t_cost</code> within $1, for every tract and household.</li>
       <li><b>Drop</b> tracts with no geometry or any missing value (water, parkland). 15 of the 1,475 were dropped; none in Greater Boston.</li>
-      <li><b>Write</b> one GeoJSON file. Each tract carries <code>geoid</code>, <code>county</code>, <code>region</code> and <code>p</code>, eight rows of nine numbers, one row per household. It also carries <code>town</code>, the city or town holding its internal point; <code>hh</code>, its household count (LAI's <code>households</code>), which weights the <a href="#towns">town view</a>; <code>rent</code>, its renter share (LAI's <code>pct_renters</code>), which weights town medians of rent and owner costs; <code>mhi</code>, its median household income (LAI's <code>median_hh_income</code>); and <code>med</code>, its ACS 2012–16 median rent, owner costs with a mortgage and housing costs of all homes, read from the Census summary file.</li>
+      <li><b>Write</b> one GeoJSON file. Each tract carries <code>geoid</code>, <code>county</code>, <code>region</code> and <code>p</code>, eight rows of nine numbers, one row per household. It also carries <code>town</code>, the city or town holding its internal point; <code>hh</code>, its household count (LAI's <code>households</code>), which weights the <a href="#towns">town view</a>; <code>rent</code>, its renter share (LAI's <code>pct_renters</code>), which weights town medians of rent and owner costs; <code>mhi</code>, its median household income (LAI's <code>median_hh_income</code>); <code>jobs</code>, its job access index (LAI's <code>job_gravity</code>); <code>retail</code>, its retail access index (LAI's <code>retail_gravity</code>, the same measure for retail jobs only); and <code>med</code>, its ACS 2012–16 median rent, owner costs with a mortgage and housing costs of all homes, read from the Census summary file.</li>
       <li><b>Towns:</b> a second file holds the outlines of all 351 cities and towns, each with its county and LAI region. The 38 small towns that hold no tract's internal point also carry the tract holding their own internal point, whose values they show. Town names are checked to be unique, since the map keys towns by name.</li>
     </ol>
 

@@ -186,6 +186,9 @@ h3 {
 .chip span:hover {
   border-color: var(--sub);
 }
+#other-name {
+  padding-inline: 20px;
+}
 .chip:has(input:checked) span,
 .chip:has(select:valid) span {
   background: var(--ink);

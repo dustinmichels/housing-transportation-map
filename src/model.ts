@@ -55,7 +55,7 @@ export const R = { INC: 0, HMO: 1, AUTOS: 2, VMT: 3, TRIPS: 4, CAUTO: 5, CVMT: 6
 
 // show: which detail-panel parts each metric needs: inc(ome), h(ousing), t(ransportation), pct (share of income).
 // Income stays with T metrics because it sets the per-car and per-mile cost bins.
-// acs: an observed tract value, the same for every household type. med: index into the tract's `med` (fetch_lai.ts).
+// acs: a tract value, the same for every household (ACS, or LODES for jobs and retail). med: index into the tract's `med` (fetch_lai.ts).
 const kusd = (v: number) => (v / 1000).toFixed(2) + "k"; // legend titles say $/month; "$" makes ticks overlap
 export const METRICS: Record<string, Metric> = {
   ht: { label: "H+T", long: "Housing + transportation, % of income", fmt: v => v.toFixed(0) + "%", show: ["inc", "h", "t", "pct"] },
@@ -87,6 +87,20 @@ export const METRICS: Record<string, Metric> = {
     acs: true,
     med: 2,
   },
+  jobs: {
+    label: "Job access",
+    long: "Job access index: jobs nearby, closer ones counting more (LAI, from LODES 2014; same for every household type)",
+    fmt: v => Math.round(v / 1000) + "k",
+    show: [],
+    acs: true,
+  },
+  retail: {
+    label: "Retail access",
+    long: "Retail access index: retail jobs nearby, closer ones counting more (LAI, from LODES 2014; same for every household type)",
+    fmt: v => (v / 1000).toFixed(1) + "k",
+    show: [],
+    acs: true,
+  },
 };
 
 // LAI v3 auto-cost income groups: <$20k, 20-40k, 40-60k, 60-100k, $100k+ (methodology Table 13), stated in
@@ -109,6 +123,7 @@ export function baseline(row: number[]): Baseline {
 // Value of a map metric for tract properties `props` and profile index `i`; null when the tract has no data.
 export function metricValue(props: Place, i: number, key: string): number | null {
   if (key === "mhi") return (props.mhi ?? 0) > 0 ? props.mhi : null;
+  if (key === "jobs" || key === "retail") return props[key];
   const j = METRICS[key].med;
   if (j !== undefined) return (props.med[j] ?? 0) > 0 ? props.med[j] : null;
   const b = baseline(props.p[i]);
@@ -154,6 +169,8 @@ export function townsOf(tracts: Feature<Tract>[], shapes: Feature<TownShape>[]) 
         ...(host && { shares: host.properties.geoid }),
         hh: ts.reduce((a, f) => a + f.properties.hh, 0),
         mhi: withMhi.length ? mean(f => f.properties.mhi!, withMhi) : null,
+        jobs: mean(f => f.properties.jobs),
+        retail: mean(f => f.properties.retail),
         // Each median weighted by the households it describes: renters, owners, all.
         med: ([f => f.properties.rent, f => 1 - f.properties.rent, () => 1] satisfies ((f: Feature<Tract>) => number)[]).map((w, j) => {
           const fs = ts.filter(f => (f.properties.med[j] ?? 0) > 0);

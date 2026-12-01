@@ -21,6 +21,8 @@ export type Tract = {
   mhi: number | null;
   hh: number;
   rent: number;
+  jobs: number;
+  retail: number;
   med: (number | null)[];
   p: number[][];
 };

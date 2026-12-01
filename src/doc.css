@@ -419,13 +419,6 @@ caption {
 .formula .c {
   color: var(--sub);
 }
-.math {
-  margin: 16px 0;
-  overflow-x: auto;
-}
-.katex math {
-  font-size: 1.12em;
-}
 details.more summary {
   cursor: pointer;
   color: var(--accent);

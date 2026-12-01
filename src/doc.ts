@@ -1,13 +1,9 @@
-import katex from "katex";
 import { ArrowLeft, createIcons } from "lucide";
 import type { Feature, Tract } from "../scripts/lib.ts";
 import "./hint.ts";
 import { BOSTON } from "./model.ts";
 
 createIcons({ icons: { ArrowLeft } });
-// MathML output: browsers render it natively, so no KaTeX CSS or fonts (1.4 MB inlined) are bundled.
-for (const el of document.querySelectorAll<HTMLElement>(".tex, .math"))
-  katex.render(el.textContent!, el, { displayMode: el.classList.contains("math"), output: "mathml", throwOnError: false });
 
 // Locator map for the methodology page: the 904 Boston-region tracts, shaded by county, drawn as plain SVG.
 const COUNTIES: Record<string, string> = { "017": "Middlesex", "025": "Suffolk", "009": "Essex", "021": "Norfolk", "023": "Plymouth" };
@@ -147,7 +143,7 @@ const re = new RegExp(
   "g",
 );
 const walker = document.createTreeWalker(document.querySelector(".page")!, NodeFilter.SHOW_TEXT, {
-  acceptNode: t => (t.parentElement!.closest("code, svg, abbr, title, .katex") ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT),
+  acceptNode: t => (t.parentElement!.closest("code, svg, abbr, title") ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT),
 });
 const texts: Text[] = [];
 while (walker.nextNode()) if ((walker.currentNode as Text).data.search(re) >= 0) texts.push(walker.currentNode as Text);

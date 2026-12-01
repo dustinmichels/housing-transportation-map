@@ -1,4 +1,4 @@
-import { BookOpen, Car, ChartLine, ExternalLink, House, RotateCcw, X, createIcons } from "lucide";
+import { BookOpen, Briefcase, Car, ChartLine, ExternalLink, House, RotateCcw, ShoppingBag, X, createIcons } from "lucide";
 import * as maplibregl from "maplibre-gl";
 import type {
   ExpressionSpecification,
@@ -43,7 +43,7 @@ type MapData = Parameters<GeoJSONSource["setData"]>[0];
 
 maplibregl.setWorkerUrl(workerUrl);
 const drawIcons = (root: Element | Document) =>
-  createIcons({ icons: { BookOpen, Car, ChartLine, ExternalLink, House, RotateCcw, X }, root });
+  createIcons({ icons: { BookOpen, Briefcase, Car, ChartLine, ExternalLink, House, RotateCcw, ShoppingBag, X }, root });
 drawIcons(document);
 
 const COLORS = ["#f7f4e9", "#f1dfb8", "#e8c088", "#d9985f", "#c0703f", "#9c4b2a", "#6e2f1b"];
@@ -537,6 +537,20 @@ function renderPanel() {
       metric === "mhi"
         ? `<div class="card"><h3><i data-lucide="house"></i> ${unit === "town" ? "Town" : "Tract"} income</h3>
       <p class="sub">${unit === "town" ? "Household-weighted average of its tracts' median household incomes" : "Median household income"} (ACS 2012–16 5-year, 2016 $): <b class="num">${mhi !== null && mhi > 0 ? usd(mhi) : "no data"}</b></p></div>`
+        : ""
+    }
+    ${
+      metric === "jobs"
+        ? `<div class="card"><h3><i data-lucide="briefcase"></i> ${unit === "town" ? "Town" : "Tract"} job access</h3>
+      <p class="sub">${unit === "town" ? "Household-weighted average of its tracts' job access index" : "Job access index"}: jobs nearby, closer ones counting more (LAI, from LODES 2014): <b class="num">${Math.round(f.properties.jobs).toLocaleString("en-US")}</b>.
+      The model's strongest place input for transit use. <a href="methodology.html#lai">Methodology</a></p></div>`
+        : ""
+    }
+    ${
+      metric === "retail"
+        ? `<div class="card"><h3><i data-lucide="shopping-bag"></i> ${unit === "town" ? "Town" : "Tract"} retail access</h3>
+      <p class="sub">${unit === "town" ? "Household-weighted average of its tracts' retail access index" : "Retail access index"}: retail jobs nearby, closer ones counting more (LAI, from LODES 2014): <b class="num">${Math.round(f.properties.retail).toLocaleString("en-US")}</b>.
+      A stand-in for nearby shops. <a href="methodology.html#lai">Methodology</a></p></div>`
         : ""
     }
     ${

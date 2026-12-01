@@ -10,6 +10,8 @@
  * which weights tracts when the map averages them into towns.
  * `town` is the city/town (2010 county subdivision) holding the tract's internal point, from TIGERweb.
  * `rent` is the tract's renter share (0-1), which weights town medians of renter and owner costs.
+ * `jobs` is LAI's job access index (`job_gravity`, from LODES 2014): nearby jobs, closer ones counting more.
+ * `retail` is LAI's retail access index (`retail_gravity`): the same measure counting only retail jobs.
  * `med` is the tract's ACS 2012–16 [median gross rent, median owner costs with a mortgage, median monthly housing
  * costs of all occupied homes], $/month, null where ACS suppresses them.
  */
@@ -35,6 +37,8 @@ const FIELDS = [
   "median_hh_income",
   "pct_renters",
   "households",
+  "job_gravity",
+  "retail_gravity",
   ...HH.flatMap(n => COLS.map(c => `hh${n}_${c}`)),
   ...HH.map(n => `hh${n}_t_cost`),
 ];
@@ -46,6 +50,8 @@ type LaiAttrs = {
   median_hh_income: number | null;
   pct_renters: number;
   households: number | null;
+  job_gravity: number | null;
+  retail_gravity: number | null;
 } & {
   [k: `hh${number}_${string}`]: number | null;
 };
@@ -135,6 +141,8 @@ for (const f of feats) {
   }
   if (rows.length < 8 || !f.geometry) continue; // unpopulated tracts (water, parks) have no estimates
   if (!a.households) throw new Error(`${a.GEOID}: no households`);
+  if (a.job_gravity === null) throw new Error(`${a.GEOID}: no job_gravity`);
+  if (a.retail_gravity === null) throw new Error(`${a.GEOID}: no retail_gravity`);
   out.push({
     type: "Feature",
     geometry: f.geometry,
@@ -146,6 +154,8 @@ for (const f of feats) {
       mhi: a.median_hh_income,
       hh: a.households,
       rent: round4(a.pct_renters / 100),
+      jobs: Math.round(a.job_gravity),
+      retail: Math.round(a.retail_gravity),
       med: med.get(a.GEOID) ?? [null, null, null],
       p: rows,
     },
