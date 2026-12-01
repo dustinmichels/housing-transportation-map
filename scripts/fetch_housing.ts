@@ -3,11 +3,11 @@
  *
  * residents[geoid] = [rent, own]: how much faster (>1) or slower (<1) the tract's ACS median gross rent and
  *   with-mortgage owner costs grew than the metro's, from LAI's own 2012–16 tract inputs to ACS 2020–24.
- *   model.js multiplies the metro-wide TO_2026 rent and own factors by it.
+ *   model.ts multiplies the metro-wide TO_2026 rent and own factors by it.
  *
  * Geography: LAI uses 2010 tracts; ACS 2020–24 uses 2020 ones, mapped to 2010 tracts by land-area share × housing units.
  */
-import { BOSTON } from "../src/model.js";
+import { BOSTON } from "../src/model.ts";
 import { AREA, DATA, LAYER, arcgis, round4 } from "./lib.ts";
 
 const OUT = DATA("housing_2026.json");

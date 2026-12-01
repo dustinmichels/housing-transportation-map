@@ -1,11 +1,13 @@
 import { expect, test } from "bun:test";
-import { BOSTON, R, TO_2026, binOf, compute, convert, deriveCosts, townsOf } from "./model.js";
+import type { Feature, TownShape, Tract } from "../scripts/lib.ts";
+import { BOSTON, type Place, R, TO_2026, binOf, compute, convert, deriveCosts, townsOf } from "./model.ts";
 
-const { features } = await Bun.file(`${import.meta.dir}/../data/lai_tracts.geojson`).json();
+const features: Feature<Tract>[] = (await Bun.file(`${import.meta.dir}/../data/lai_tracts.geojson`).json()).features;
+const shapes: Feature<TownShape>[] = (await Bun.file(`${import.meta.dir}/../data/towns.geojson`).json()).features;
 const rows = features.flatMap(f => f.properties.p);
 
 // Largest gap between the slider formula and each row's published (or converted) T.
-function worstT(fs, incF = 1) {
+function worstT(fs: Feature<Place>[], incF = 1) {
   const { binCost } = deriveCosts(fs);
   let worst = 0;
   for (const row of fs.flatMap(f => f.properties.p)) {
@@ -30,8 +32,7 @@ test("slider cost formula reproduces LAI's T at model values", () => {
   expect(worstT(features)).toBeLessThan(25);
 });
 
-test("town view: every tract belongs to a drawn town, and the slider formula reproduces each town's T", async () => {
-  const shapes = (await Bun.file(`${import.meta.dir}/../data/towns.geojson`).json()).features;
+test("town view: every tract belongs to a drawn town, and the slider formula reproduces each town's T", () => {
   const towns = townsOf(features, shapes);
   expect(towns.reduce((a, t) => a + t.properties.tracts, 0)).toBe(features.length);
   // Averaging is only valid if income and income group are the same across a town's tracts.
@@ -87,7 +88,7 @@ test("slider formula reproduces converted T when income is binned in LAI dollars
 });
 
 test("ACS medians match LAI's own rent and owner-cost inputs, and B25105, for a known tract", () => {
-  expect(features.find(f => f.properties.geoid === "25001010100").properties.med).toEqual([1064, 2659, 1194]);
+  expect(features.find(f => f.properties.geoid === "25001010100")!.properties.med).toEqual([1064, 2659, 1194]);
 });
 
 test("2026 conversion scales rent and owner medians by the tract's own factors", () => {
@@ -101,12 +102,11 @@ test("2026 conversion scales rent and owner medians by the tract's own factors",
   });
 });
 
-test("town medians lie within their tracts' range", async () => {
-  const shapes = (await Bun.file(`${import.meta.dir}/../data/towns.geojson`).json()).features;
+test("town medians lie within their tracts' range", () => {
   for (const t of townsOf(features, shapes)) {
     const ts = features.filter(f => f.properties.town === t.properties.town);
     t.properties.med.forEach((v, j) => {
-      const xs = ts.map(f => f.properties.med[j]).filter(x => x > 0);
+      const xs = ts.map(f => f.properties.med[j]).filter((x): x is number => x !== null && x > 0);
       if (!xs.length) return expect(v).toBeNull();
       expect(v).toBeGreaterThanOrEqual(Math.min(...xs) - 1e-6);
       expect(v).toBeLessThanOrEqual(Math.max(...xs) + 1e-6);

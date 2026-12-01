@@ -7,7 +7,7 @@
  *   List: https://www.mass.gov/doc/gatewaycitiesdocx/download
  * Run: `bun scripts/fetch_towns.ts`.
  */
-import { DATA, TIGER, arcgis, save } from "./lib.ts";
+import { DATA, type Feature, TIGER, type TownShape, type Tract, arcgis, save } from "./lib.ts";
 
 const CITIES = [
   "Attleboro",
@@ -46,14 +46,13 @@ const src = await arcgis<{ BASENAME: string }>(`${TIGER}/28`, {
   geometryPrecision: 5,
   orderByFields: "GEOID",
 });
-type Tract = { properties: { town: string; county: string; region: number } };
-const tracts: Tract[] = (await Bun.file(DATA("lai_tracts.geojson")).json()).features;
+const tracts: Feature<Tract>[] = (await Bun.file(DATA("lai_tracts.geojson")).json()).features;
 const placeOf = new Map(tracts.map(({ properties: p }) => [p.town, { county: p.county, region: p.region }]));
 // "Braintree Town" etc. are city-form towns' legal names; people say "Braintree".
 const all = src.map(f => ({ name: f.properties.BASENAME.replace(/ Town$/, ""), geometry: f.geometry }));
 const missing = CITIES.filter(c => !all.some(t => t.name === c));
 if (missing.length) throw new Error(`Gateway Cities not in TIGER: ${missing.join(", ")}`);
-const towns = all
+const towns: Feature<TownShape>[] = all
   .filter(t => placeOf.has(t.name))
   .map(t => ({ type: "Feature" as const, properties: { name: t.name, ...placeOf.get(t.name)! }, geometry: t.geometry }));
 // The map keys towns by name.

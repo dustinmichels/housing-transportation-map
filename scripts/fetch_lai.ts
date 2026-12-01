@@ -15,7 +15,7 @@
  * costs of all occupied homes], $/month, null where ACS suppresses them.
  */
 import { tmpdir } from "node:os";
-import { AREA, type Feature, type Geometry, LAYER, TIGER, arcgis, round4, save } from "./lib.ts";
+import { AREA, type Feature, type Geometry, LAYER, TIGER, type Tract, arcgis, round4, save } from "./lib.ts";
 
 const COLS = [
   "control_hh_income",
@@ -131,7 +131,7 @@ const [feats, town, med] = await Promise.all([
   medians(),
 ]);
 
-const out: Feature[] = [];
+const out: Feature<Tract>[] = [];
 for (const f of feats) {
   const a = f.properties;
   const num = (k: `hh${number}_${string}`) => {

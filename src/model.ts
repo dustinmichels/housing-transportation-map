@@ -1,4 +1,10 @@
 // LAI v3 cost model, reconstructed from the per-tract outputs written by fetch_lai.ts.
+import type { Feature, TownShape, Tract } from "../scripts/lib.ts";
+
+/** Properties shared by tract and town features: what the map and cost model read. */
+export type Place = Omit<Tract, "hh" | "rent" | "hr">;
+export type BinCost = Record<string, { auto: number; mile: number }>;
+type Metric = { label: string; long: string; fmt: (v: number) => string; show: string[]; acs?: boolean; med?: number };
 
 // LAI v3 household profiles hh1..hh8 (HUD/DOT Location Affordability Index v3 documentation).
 export const PROFILES = [
@@ -12,7 +18,7 @@ export const PROFILES = [
   { name: "Dual-professional family", detail: "150% AMI · 4 people · 2 commuters" },
 ];
 
-export const COUNTY = {
+export const COUNTY: Record<string, string> = {
   "001": "Barnstable",
   "003": "Berkshire",
   "005": "Bristol",
@@ -32,7 +38,7 @@ export const COUNTY = {
 // LAI regions (tract `region`, LAI's area_stfid: CBSA code, or county code for Nantucket), in menu order.
 // Household profile incomes are set per region. Only Boston has 2026 factors (TO_2026, fetch_housing.ts).
 export const BOSTON = 14460;
-export const REGIONS = [
+export const REGIONS: [number, string][] = [
   [BOSTON, "Greater Boston"],
   [49340, "Worcester"],
   [39300, "Bristol Co. (Providence metro)"],
@@ -50,8 +56,8 @@ export const R = { INC: 0, HMO: 1, AUTOS: 2, VMT: 3, TRIPS: 4, CAUTO: 5, CVMT: 6
 // show: which detail-panel parts each metric needs: inc(ome), h(ousing), t(ransportation), pct (share of income).
 // Income stays with T metrics because it sets the per-car and per-mile cost bins.
 // acs: an observed tract value, the same for every household type. med: index into the tract's `med` (fetch_lai.ts).
-const kusd = v => (v / 1000).toFixed(2) + "k"; // legend titles say $/month; "$" makes ticks overlap
-export const METRICS = {
+const kusd = (v: number) => (v / 1000).toFixed(2) + "k"; // legend titles say $/month; "$" makes ticks overlap
+export const METRICS: Record<string, Metric> = {
   ht: { label: "H+T", long: "Housing + transportation, % of income", fmt: v => v.toFixed(0) + "%", show: ["inc", "h", "t", "pct"] },
   h: { label: "Housing", long: "Housing, % of income", fmt: v => v.toFixed(0) + "%", show: ["inc", "h", "pct"] },
   t: { label: "Transportation", long: "Transportation, % of income", fmt: v => v.toFixed(0) + "%", show: ["inc", "t", "pct"] },
@@ -87,23 +93,24 @@ export const METRICS = {
 // 2010 dollars, so deflate income before binning. Every published income_bin statewide is reproduced by any
 // deflator in (1.0996, 1.1178]; 1.1 is about CPI-U 2010 -> 2016. (Boston rows alone also fit LAI's 1.0576514.)
 const BIN_EDGES = [20000, 40000, 60000, 100000];
-export const binOf = inc => 1 + BIN_EDGES.filter(e => inc / 1.1 >= e).length;
+export const binOf = (inc: number) => 1 + BIN_EDGES.filter(e => inc / 1.1 >= e).length;
 
-const median = xs => {
+const median = (xs: number[]) => {
   const s = xs.slice().sort((a, b) => a - b);
   return s[Math.floor(s.length / 2)];
 };
 
-export function baseline(row) {
+export type Baseline = { inc: number; h: number; t: number; autos: number; vmt: number };
+export function baseline(row: number[]): Baseline {
   const t = row[R.CAUTO] + row[R.CVMT] + row[R.CTRANSIT];
   return { inc: row[R.INC], h: row[R.HMO] * 12, t, autos: row[R.AUTOS], vmt: row[R.VMT] };
 }
 
 // Value of a map metric for tract properties `props` and profile index `i`; null when the tract has no data.
-export function metricValue(props, i, key) {
-  if (key === "mhi") return props.mhi > 0 ? props.mhi : null;
+export function metricValue(props: Place, i: number, key: string): number | null {
+  if (key === "mhi") return (props.mhi ?? 0) > 0 ? props.mhi : null;
   const j = METRICS[key].med;
-  if (j !== undefined) return props.med[j] > 0 ? props.med[j] : null;
+  if (j !== undefined) return (props.med[j] ?? 0) > 0 ? props.med[j] : null;
   const b = baseline(props.p[i]);
   switch (key) {
     case "ht":
@@ -116,6 +123,8 @@ export function metricValue(props, i, key) {
       return b.autos;
     case "vmt":
       return b.vmt;
+    default:
+      return null;
   }
 }
 
@@ -123,13 +132,14 @@ export function metricValue(props, i, key) {
 // household-weighted mean of the town's tract rows. Every column is per household, so town totals hold: the
 // panel's $/trip, CTRANSIT / TRIPS, is the town's transit dollars over its trips. INC and BIN are set
 // region-wide and a town lies in one region. `mhi` and `med` average tract medians, so they are not true town medians.
-export function townsOf(tracts, shapes) {
+export function townsOf(tracts: Feature<Tract>[], shapes: Feature<TownShape>[]) {
   const byTown = Map.groupBy(tracts, f => f.properties.town);
-  return shapes.flatMap(({ geometry, properties: { name, county, region } }) => {
+  return shapes.flatMap<Feature<Place & { tracts: number }>>(({ geometry, properties: { name, county, region } }) => {
     const ts = byTown.get(name);
     if (!ts) return [];
-    const mean = (val, fs = ts) => fs.reduce((a, f) => a + f.properties.hh * val(f), 0) / fs.reduce((a, f) => a + f.properties.hh, 0);
-    const withMhi = ts.filter(f => f.properties.mhi > 0);
+    const mean = (val: (f: Feature<Tract>) => number, fs = ts) =>
+      fs.reduce((a, f) => a + f.properties.hh * val(f), 0) / fs.reduce((a, f) => a + f.properties.hh, 0);
+    const withMhi = ts.filter(f => (f.properties.mhi ?? 0) > 0);
     return {
       type: "Feature",
       geometry,
@@ -139,13 +149,13 @@ export function townsOf(tracts, shapes) {
         county,
         region,
         tracts: ts.length,
-        mhi: withMhi.length ? mean(f => f.properties.mhi, withMhi) : null,
+        mhi: withMhi.length ? mean(f => f.properties.mhi!, withMhi) : null,
         // Each median weighted by the households it describes: renters, owners, all.
-        med: [f => f.properties.rent, f => 1 - f.properties.rent, () => 1].map((w, j) => {
-          const fs = ts.filter(f => f.properties.med[j] > 0);
-          const sum = val => fs.reduce((a, f) => a + f.properties.hh * w(f) * val(f), 0);
+        med: ([f => f.properties.rent, f => 1 - f.properties.rent, () => 1] satisfies ((f: Feature<Tract>) => number)[]).map((w, j) => {
+          const fs = ts.filter(f => (f.properties.med[j] ?? 0) > 0);
+          const sum = (val: (f: Feature<Tract>) => number) => fs.reduce((a, f) => a + f.properties.hh * w(f) * val(f), 0);
           const n = sum(() => 1);
-          return n > 0 ? sum(f => f.properties.med[j]) / n : null;
+          return n > 0 ? sum(f => f.properties.med[j]!) / n : null;
         }),
         p: ts[0].properties.p.map((row, i) => row.map((v, c) => (c === R.BIN ? v : mean(f => f.properties.p[i][c])))),
       },
@@ -155,17 +165,17 @@ export function townsOf(tracts, shapes) {
 
 // Per-car and per-mile costs are set by LAI's income bin (constant across tracts); read them from the data.
 // tripCost[profile] is the median $/trip, used for tracts with zero modeled transit trips.
-export function deriveCosts(features) {
-  const byBin = {};
+export function deriveCosts(features: Feature<Place>[]) {
+  const byBin: Record<string, number[][]> = {};
   for (const f of features)
     for (const row of f.properties.p) {
       if (row[R.AUTOS] > 0 && row[R.VMT] > 0) (byBin[row[R.BIN]] ??= []).push(row);
     }
-  const binCost = {};
+  const binCost: BinCost = {};
   for (const [bin, rows] of Object.entries(byBin)) {
     binCost[bin] = { auto: median(rows.map(r => r[R.CAUTO] / r[R.AUTOS])), mile: median(rows.map(r => r[R.CVMT] / r[R.VMT])) };
   }
-  const perTrip = r => r[R.CTRANSIT] / r[R.TRIPS];
+  const perTrip = (r: number[]) => r[R.CTRANSIT] / r[R.TRIPS];
   const allTrips = features.flatMap(f => f.properties.p.filter(r => r[R.TRIPS] > 0).map(perTrip));
   const tripCost = PROFILES.map((_, i) => {
     const xs = features
@@ -177,9 +187,11 @@ export function deriveCosts(features) {
   return { binCost, tripCost };
 }
 
-// s: { inc, hmo, autos, vmt, trips, tripCost }; T = cars × $/car + miles × $/mile + trips × $/trip.
+// T = cars × $/car + miles × $/mile + trips × $/trip.
 // incF: dollars per LAI dollar of income, so the car-cost group is chosen on LAI-dollar income.
-export function compute(s, binCost, incF = 1) {
+type Sliders = { inc: number; hmo: number; autos: number; vmt: number; trips: number; tripCost: number };
+export type Costs = { c: BinCost[string]; own: number; drive: number; transit: number; h: number; t: number; inc: number };
+export function compute(s: Sliders, binCost: BinCost, incF = 1): Costs {
   const c = binCost[binOf(s.inc / incF)];
   const own = s.autos * c.auto,
     drive = s.vmt * c.mile,
@@ -214,7 +226,7 @@ const MPG = 21.6,
 
 // Tracts with every dollar value restated by factors f; cars, miles and trips are unchanged.
 // k (optional, from fetch_housing.ts): geoid -> [renter, owner] multipliers on f.rent and f.own for that tract.
-export function convert(features, f, k = {}) {
+export function convert(features: Feature<Tract>[], f: typeof TO_2026, k: Record<string, [number, number]> = {}) {
   const car = CAR.map(([sf, fin, fix]) => (sf * f.vehicle + fin * f.finance + fix * f.insurance) / (sf + fin + fix));
   return features.map(({ type, geometry, properties: p }) => {
     const [kr, ko] = k[p.geoid] ?? [1, 1];

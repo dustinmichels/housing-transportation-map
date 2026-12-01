@@ -1,12 +1,13 @@
 import { ArrowLeft, createIcons } from "lucide";
-import "./hint.js";
-import { BOSTON } from "./model.js";
+import type { Feature, Tract } from "../scripts/lib.ts";
+import "./hint.ts";
+import { BOSTON } from "./model.ts";
 
 createIcons({ icons: { ArrowLeft } });
 
 // Locator map for the methodology page: the 904 Boston-region tracts, shaded by county, drawn as plain SVG.
-const COUNTIES = { "017": "Middlesex", "025": "Suffolk", "009": "Essex", "021": "Norfolk", "023": "Plymouth" };
-const FILLS = { "009": "#d7e1d1", "017": "#c7d5c0", "021": "#dbe4d5", "023": "#cbd8c4", "025": "#b4c6ac" };
+const COUNTIES: Record<string, string> = { "017": "Middlesex", "025": "Suffolk", "009": "Essex", "021": "Norfolk", "023": "Plymouth" };
+const FILLS: Record<string, string> = { "009": "#d7e1d1", "017": "#c7d5c0", "021": "#dbe4d5", "023": "#cbd8c4", "025": "#b4c6ac" };
 const W = 720;
 const BOSTON_XY = [-71.0589, 42.3601];
 
@@ -14,9 +15,10 @@ const BOSTON_XY = [-71.0589, 42.3601];
 const svg = document.getElementById("tracts");
 if (svg) await drawLocator(svg);
 
-async function drawLocator(svg) {
-  const features = (await fetch("data/lai_tracts.geojson").then(r => r.json())).features.filter(f => f.properties.region === BOSTON);
-  const polys = f => (f.geometry.type === "Polygon" ? [f.geometry.coordinates] : f.geometry.coordinates);
+async function drawLocator(svg: Element) {
+  const all: Feature<Tract>[] = (await fetch("data/lai_tracts.geojson").then(r => r.json())).features;
+  const features = all.filter(f => f.properties.region === BOSTON);
+  const polys = (f: Feature<Tract>) => (f.geometry.type === "Polygon" ? [f.geometry.coordinates] : f.geometry.coordinates) as number[][][][];
 
   let x0 = Infinity,
     x1 = -Infinity,
@@ -34,12 +36,12 @@ async function drawLocator(svg) {
   const kx = Math.cos((((y0 + y1) / 2) * Math.PI) / 180);
   const s = W / ((x1 - x0) * kx);
   const H = Math.ceil((y1 - y0) * s);
-  const px = ([x, y]) => [(x - x0) * kx * s, (y1 - y) * s];
+  const px = ([x, y]: number[]) => [(x - x0) * kx * s, (y1 - y) * s];
   svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
 
-  const d = {},
-    sum = {},
-    n = {};
+  const d: Record<string, string> = {},
+    sum: Record<string, number[]> = {},
+    n: Record<string, number> = {};
   for (const f of features) {
     const c = f.properties.county;
     d[c] ??= "";
@@ -63,9 +65,9 @@ async function drawLocator(svg) {
     sum[c][1] += cy;
   }
   const ns = "http://www.w3.org/2000/svg";
-  const el = (tag, attrs, text) => {
+  const el = (tag: string, attrs: Record<string, string | number>, text?: string) => {
     const e = document.createElementNS(ns, tag);
-    for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+    for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, String(v));
     if (text) e.textContent = text;
     return svg.appendChild(e);
   };
@@ -77,7 +79,7 @@ async function drawLocator(svg) {
     const t = el("text", { x: lx.toFixed(0), y: ly.toFixed(0), "text-anchor": "middle", class: "county-label" }, name + " ");
     const sp = document.createElementNS(ns, "tspan");
     sp.setAttribute("class", "n");
-    sp.textContent = n[c];
+    sp.textContent = String(n[c]);
     t.appendChild(sp);
   }
   const [bx, by] = px(BOSTON_XY);
@@ -86,7 +88,7 @@ async function drawLocator(svg) {
 }
 
 // Acronym tooltips: wrap every glossary term in page text with <abbr>; one shared tip shows instantly on hover, focus or click.
-const ACRONYMS = {
+const ACRONYMS: Record<string, string> = {
   "CPI-U": "Consumer Price Index for All Urban Consumers",
   "H+T": "Housing plus transportation costs",
   HUD: "U.S. Department of Housing and Urban Development",
@@ -117,11 +119,11 @@ const re = new RegExp(
     .join("|")})\\b`,
   "g",
 );
-const walker = document.createTreeWalker(document.querySelector(".page"), NodeFilter.SHOW_TEXT, {
-  acceptNode: t => (t.parentElement.closest("code, svg, abbr, title") ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT),
+const walker = document.createTreeWalker(document.querySelector(".page")!, NodeFilter.SHOW_TEXT, {
+  acceptNode: t => (t.parentElement!.closest("code, svg, abbr, title") ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT),
 });
-const texts = [];
-while (walker.nextNode()) if (walker.currentNode.data.search(re) >= 0) texts.push(walker.currentNode);
+const texts: Text[] = [];
+while (walker.nextNode()) if ((walker.currentNode as Text).data.search(re) >= 0) texts.push(walker.currentNode as Text);
 for (const t of texts) {
   const frag = document.createDocumentFragment();
   for (const [i, part] of t.data.split(re).entries()) {

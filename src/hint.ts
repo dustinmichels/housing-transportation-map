@@ -5,9 +5,9 @@ const tip = document.body.appendChild(document.createElement("div"));
 tip.className = "hint";
 tip.hidden = true;
 tip.setAttribute("aria-hidden", "true");
-let pinned = null;
-const show = a => {
-  tip.textContent = a.dataset.tip;
+let pinned: HTMLElement | null = null;
+const show = (a: HTMLElement) => {
+  tip.textContent = a.dataset.tip!;
   tip.hidden = false;
   const r = a.getBoundingClientRect(),
     w = tip.offsetWidth,
@@ -20,18 +20,19 @@ const hide = () => {
   pinned = null;
 };
 document.addEventListener("mouseover", e => {
-  const a = e.target.closest?.(SEL);
+  const a = (e.target as Element).closest?.<HTMLElement>(SEL);
   if (a) show(a);
 });
 document.addEventListener("mouseout", e => {
-  if (e.target.closest?.(SEL) && !pinned) tip.hidden = true;
+  if ((e.target as Element).closest?.(SEL) && !pinned) tip.hidden = true;
 });
 document.addEventListener("focusin", e => {
-  if (e.target.matches(SEL)) show(e.target);
+  const t = e.target as HTMLElement;
+  if (t.matches(SEL)) show(t);
 });
 document.addEventListener("focusout", hide);
 document.addEventListener("click", e => {
-  const a = e.target.closest?.(SEL);
+  const a = (e.target as Element).closest?.<HTMLElement>(SEL);
   if (a && a !== pinned) {
     show(a);
     pinned = a;

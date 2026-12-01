@@ -39,8 +39,8 @@
             <label class="chip"><input type="radio" name="year" value="2026" /><span>Projected (2026)</span></label>
           </div>
           <p class="note">
-            2026: what current tenants and owners pay, the same measure LAI uses, not today's asking rents or buying costs. Cars and driving
-            stay as modeled. Greater Boston only. <a href="methodology.html#y2026">How</a>
+            2026 shows what existing tenants and owners pay, not today's asking prices. Car costs unchanged. Greater Boston only.
+            <a href="methodology.html#y2026">How</a>
           </p>
         </section>
 
@@ -71,11 +71,11 @@
           <label class="toggle map-toggle"><input type="checkbox" id="transit" /> MBTA lines</label>
           <label class="toggle map-toggle"><input type="checkbox" id="gateway" /> Gateway Cities</label>
         </div>
-        <div id="legend" class="legend"></div>
+        <div id="legend" class="legend">Loading tract data…</div>
       </main>
 
       <aside id="panel" hidden aria-live="polite"></aside>
     </div>
-    <script type="module" src="./src/main.js"></script>
+    <script type="module" src="./src/main.ts"></script>
   </body>
 </html>

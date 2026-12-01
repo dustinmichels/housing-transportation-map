@@ -12,6 +12,22 @@ export const round4 = (v: number) => +v.toFixed(4);
 export type Geometry = { type: string; coordinates: unknown };
 export type Feature<P = object> = { type: "Feature"; properties: P; geometry: Geometry };
 
+/** data/lai_tracts.geojson properties, written by fetch_lai.ts (field docs there). */
+export type Tract = {
+  geoid: string;
+  county: string;
+  region: number | null;
+  town: string | null;
+  mhi: number | null;
+  hh: number;
+  rent: number;
+  hr: number[];
+  med: (number | null)[];
+  p: number[][];
+};
+/** data/towns.geojson properties, written by fetch_towns.ts. */
+export type TownShape = { name: string; county: string; region: number | null };
+
 /** GeoJSON features from an ArcGIS REST layer's query endpoint, every page. POST for long field lists. */
 export async function arcgis<P>(layer: string, params: Record<string, string | number>, post = false): Promise<Feature<P>[]> {
   const out: Feature<P>[] = [];
