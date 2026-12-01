@@ -16,9 +16,9 @@
     <div class="app">
       <nav class="sidebar" aria-label="Map controls">
         <header class="brand">
-          <span class="eyebrow">Massachusetts · census tracts</span>
+          <span class="eyebrow">A heavy load</span>
           <h1>Housing + Transportation</h1>
-          <p class="sub">Costs across Massachusetts, by region</p>
+          <p class="sub">Dual cost burden across Massachusetts, by region</p>
         </header>
 
         <section>
@@ -35,22 +35,20 @@
           <h2 class="step"><span>3</span>Dollars</h2>
           <div id="year" class="chips" role="radiogroup" aria-label="Dollar year">
             <label class="chip"><input type="radio" name="year" value="2016" checked /><span>LAI (2016)</span></label>
-            <label class="chip"><input type="radio" name="year" value="2026" /><span>2026, residents</span></label>
-            <label class="chip"><input type="radio" name="year" value="market" /><span>2026, moving in</span></label>
+            <label class="chip"><input type="radio" name="year" value="2026" /><span>Projected (2026)</span></label>
           </div>
-          <p class="note">Residents: what current tenants and owners pay. Moving in: today's asking rents and buying costs. Cars and driving stay as modeled. 2026 views cover Greater Boston only. <a href="methodology.html#y2026">How</a></p>
+          <p class="note">
+            2026: what current tenants and owners pay, the same measure LAI uses, not today's asking rents or buying costs. Cars and driving
+            stay as modeled. Greater Boston only. <a href="methodology.html#y2026">How</a>
+          </p>
         </section>
 
         <footer class="source">
           <a class="doc-link" href="methodology.html"><i data-lucide="book-open"></i> Data and methodology</a>
-          <a class="doc-link" href="methodology.html#findings"><i data-lucide="chart-line"></i> Findings</a>
           Data: HUD/DOT
-          <a
-            href="https://www.hudexchange.info/programs/location-affordability-index/"
-            target="_blank"
-            rel="noopener"
-            >Location Affordability Index v3 <i data-lucide="external-link"></i></a
-          >
+          <a href="https://www.hudexchange.info/programs/location-affordability-index/" target="_blank" rel="noopener"
+            >Location Affordability Index v3 <i data-lucide="external-link"></i
+          ></a>
           (2012–16 ACS). Dashed line marks the 45% H+T reference line. How this differs from
           <em>Losing Ground</em> is on the methodology page.
         </footer>
@@ -58,7 +56,17 @@
 
       <main id="map" aria-label="Map of census tracts">
         <div class="map-toggles">
-          <label class="toggle map-toggle">Region <select id="region"></select></label>
+          <label class="toggle map-toggle"
+            >Region
+            <select id="region"></select
+          ></label>
+          <label class="toggle map-toggle"
+            >Areas
+            <select id="unit">
+              <option value="tract">Census tracts</option>
+              <option value="town">Cities and towns</option>
+            </select></label
+          >
           <label class="toggle map-toggle"><input type="checkbox" id="roads" /> Roads and rail</label>
           <label class="toggle map-toggle"><input type="checkbox" id="transit" /> MBTA lines</label>
           <label class="toggle map-toggle"><input type="checkbox" id="gateway" /> Gateway Cities</label>

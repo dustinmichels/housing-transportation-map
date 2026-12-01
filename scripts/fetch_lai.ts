@@ -6,11 +6,15 @@
  *   [income, h_month, autos, vmt, transit_trips, auto_cost, vmt_cost, transit_cost, income_bin]
  * `region` is LAI's region (`area_stfid`, a CBSA code, or a county code for Nantucket); profile incomes are
  * relative to the region's median, so they differ between regions.
- * `mhi` is the tract's ACS median household income (null where ACS suppresses it).
+ * `mhi` is the tract's ACS median household income (null where ACS suppresses it); `hh` its household count,
+ * which weights tracts when the map averages them into towns.
  * `town` is the city/town (2010 county subdivision) holding the tract's internal point, from TIGERweb.
  * `rent` is the tract's renter share (0-1) and `hr` each profile's modeled renter housing cost, $/month;
  * the 2026-dollar conversion uses them to inflate renter and owner housing separately.
+ * `med` is the tract's ACS 2012–16 [median gross rent, median owner costs with a mortgage, median monthly housing
+ * costs of all occupied homes], $/month, null where ACS suppresses them.
  */
+import { tmpdir } from "node:os";
 import { AREA, type Feature, type Geometry, LAYER, TIGER, arcgis, round4, save } from "./lib.ts";
 
 const COLS = [
@@ -31,12 +35,20 @@ const FIELDS = [
   "area_stfid",
   "median_hh_income",
   "pct_renters",
+  "households",
   ...HH.flatMap(n => COLS.map(c => `hh${n}_${c}`)),
   ...HH.map(n => `hh${n}_t_cost`),
   ...HH.flatMap(n => [`hh${n}_model_h_cost_owners`, `hh${n}_model_h_cost_renters`]),
 ];
 
-type LaiAttrs = { GEOID: string; COUNTY: string; area_stfid: number | null; median_hh_income: number | null; pct_renters: number } & {
+type LaiAttrs = {
+  GEOID: string;
+  COUNTY: string;
+  area_stfid: number | null;
+  median_hh_income: number | null;
+  pct_renters: number;
+  households: number | null;
+} & {
   [k: `hh${number}_${string}`]: number | null;
 };
 
@@ -71,7 +83,38 @@ async function towns() {
   return out;
 }
 
-const [feats, town] = await Promise.all([
+// ACS 2016 5-year summary file, MA tracts; read directly because the Census API now needs a key.
+const SF = "https://www2.census.gov/programs-surveys/acs/summary_file/2016/data/5_year_seq_by_state/Massachusetts/Tracts_Block_Groups_Only";
+// [sequence, 1-based column] (ACS_5yr_Seq_Table_Number_Lookup.txt): B25064_001, B25088_002, B25105_001.
+const MEDIANS = [
+  ["0106", 60],
+  ["0107", 100],
+  ["0108", 219],
+] as const;
+const get = async (url: string) => {
+  const r = await fetch(url, { signal: AbortSignal.timeout(120_000) });
+  if (!r.ok) throw new Error(`${url}: HTTP ${r.status}`);
+  return r;
+};
+
+/** Tract GEOID -> MEDIANS values; suppressed cells (empty or ".") -> null. */
+async function medians() {
+  const tract = new Map<string, string>(); // LOGRECNO -> GEOID, summary level 140 rows only
+  for (const m of (await (await get(`${SF}/g20165ma.csv`)).text()).matchAll(/^ACSSF,MA,140,00,(\d{7}),.*14000US(\d{11})/gm)) tract.set(m[1], m[2]);
+  const out = new Map<string, (number | null)[]>([...tract.values()].map(g => [g, []]));
+  for (const [seq, col] of MEDIANS) {
+    const zip = `${tmpdir()}/20165ma${seq}000.zip`;
+    await Bun.write(zip, await get(`${SF}/20165ma${seq}000.zip`));
+    for (const line of (await Bun.$`unzip -p ${zip} e20165ma${seq}000.txt`.text()).split("\n")) {
+      const v = line.split(","),
+        g = tract.get(v[5]);
+      if (g) out.get(g)!.push(+v[col - 1] > 0 ? +v[col - 1] : null);
+    }
+  }
+  return out;
+}
+
+const [feats, town, med] = await Promise.all([
   arcgis<LaiAttrs>(
     LAYER,
     {
@@ -85,6 +128,7 @@ const [feats, town] = await Promise.all([
     true,
   ), // POST: the field list is too long for a GET URL.
   towns(),
+  medians(),
 ]);
 
 const out: Feature[] = [];
@@ -104,6 +148,7 @@ for (const f of feats) {
     rows.push(row.map(round4));
   }
   if (rows.length < 8 || !f.geometry) continue; // unpopulated tracts (water, parks) have no estimates
+  if (!a.households) throw new Error(`${a.GEOID}: no households`);
   const r = a.pct_renters / 100;
   const hr = HH.map(n => num(`hh${n}_model_h_cost_renters`));
   // Combined H is exactly the renter-share-weighted mean of renter and owner H; the 2026 conversion relies on it.
@@ -120,8 +165,10 @@ for (const f of feats) {
       region: a.area_stfid,
       town: town.get(a.GEOID) ?? null,
       mhi: a.median_hh_income,
+      hh: a.households,
       rent: round4(r),
       hr: hr.map(round4),
+      med: med.get(a.GEOID) ?? [null, null, null],
       p: rows,
     },
   });

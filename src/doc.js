@@ -1,4 +1,5 @@
 import { ArrowLeft, createIcons } from "lucide";
+import "./hint.js";
 import { BOSTON } from "./model.js";
 
 createIcons({ icons: { ArrowLeft } });
@@ -69,7 +70,7 @@ async function drawLocator(svg) {
     return svg.appendChild(e);
   };
   for (const c of Object.keys(COUNTIES))
-    el("path", { d: d[c], fill: FILLS[c], stroke: "#edf1ea", "stroke-width": 0.5, "fill-rule": "evenodd" });
+    el("path", { d: d[c], fill: FILLS[c], stroke: "#f9fbf7", "stroke-width": 0.5, "fill-rule": "evenodd" });
   // Labels at the mean of tract anchor points; Suffolk sits under the Boston marker, so nudge it.
   for (const [c, name] of Object.entries(COUNTIES)) {
     const [lx, ly] = [sum[c][0] / n[c], sum[c][1] / n[c] + (c === "025" ? 26 : 0)];
@@ -134,44 +135,3 @@ for (const t of texts) {
   }
   t.replaceWith(frag);
 }
-// Fixed-position tip so table scroll containers can't clip it; native title would add a second, delayed tooltip.
-const tip = document.body.appendChild(document.createElement("div"));
-tip.className = "tip";
-tip.hidden = true;
-tip.setAttribute("aria-hidden", "true");
-let pinned = null;
-const show = a => {
-  tip.textContent = a.dataset.tip;
-  tip.hidden = false;
-  const r = a.getBoundingClientRect(),
-    w = tip.offsetWidth,
-    h = tip.offsetHeight;
-  tip.style.left = `${Math.max(8, Math.min(r.left + r.width / 2 - w / 2, innerWidth - w - 8))}px`;
-  tip.style.top = `${r.top - h - 6 < 8 ? r.bottom + 6 : r.top - h - 6}px`;
-};
-const hide = () => {
-  tip.hidden = true;
-  pinned = null;
-};
-document.addEventListener("mouseover", e => {
-  const a = e.target.closest?.("abbr[data-tip]");
-  if (a) show(a);
-});
-document.addEventListener("mouseout", e => {
-  if (e.target.closest?.("abbr[data-tip]") && !pinned) tip.hidden = true;
-});
-document.addEventListener("focusin", e => {
-  if (e.target.matches("abbr[data-tip]")) show(e.target);
-});
-document.addEventListener("focusout", hide);
-document.addEventListener("click", e => {
-  const a = e.target.closest("abbr[data-tip]");
-  if (a && a !== pinned) {
-    show(a);
-    pinned = a;
-  } else hide();
-});
-document.addEventListener("keydown", e => {
-  if (e.key === "Escape") hide();
-});
-addEventListener("scroll", hide, { passive: true });

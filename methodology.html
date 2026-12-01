@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Data and methodology: Boston-area H+T explorer</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Condensed:wght@500;600&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="./src/doc.css">
 <link rel="icon" type="image/svg+xml" href="./src/favicon.svg">
 </head>
@@ -19,12 +19,13 @@
 
 <header class="hero">
   <div class="hero-text">
+    <span class="eyebrow">Data and methodology</span>
     <h1>Where the map's numbers come from</h1>
     <p class="lede">Every source behind the explorer, and every step that turned it into the map.</p>
     <dl class="glance">
       <dt>Source</dt><dd><b>HUD/DOT Location Affordability Index, v3</b> (LAI)</dd>
       <dt>Data years</dt><dd>2012–2016 American Community Survey, in 2016 dollars; switchable to <a href="#y2026">estimated 2026 dollars</a></dd>
-      <dt>Unit</dt><dd>1,460 census tracts covering Massachusetts, in nine LAI regions; 2026 dollars for the 904 Greater Boston tracts only</dd>
+      <dt>Unit</dt><dd>1,460 census tracts covering Massachusetts, in nine LAI regions, or 313 cities and towns averaged from them; 2026 dollars for the 904 Greater Boston tracts only</dd>
       <dt>Household</dt><dd>Eight standard profiles, not actual residents</dd>
     </dl>
   </div>
@@ -54,6 +55,7 @@
         <tr class="group"><td colspan="4">Read directly by the explorer</td></tr>
         <tr><th><a href="https://hudgis-hud.opendata.arcgis.com/datasets/HUD::location-affordability-index-v-3/about">HUD/DOT Location Affordability Index v3</a></th><td>Per tract and household: modeled housing cost, cars, miles driven, transit trips, and the cost of each</td><td>Released 2019; ACS 2012–16; 2016 $</td><td>Every value on the map and in the panel</td></tr>
         <tr><th>Census tract boundaries</th><td>Polygons, GEOID, county; served with the LAI layer</td><td>2010 tracts</td><td>Map shapes, simplified to about 20 m</td></tr>
+        <tr><th><a href="https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/tigerWMS_Census2010/MapServer">Census TIGERweb</a> county subdivisions</th><td>City and town polygons; tract internal points</td><td>2010</td><td>Each tract's town, town shapes for the town view and Gateway Cities outlines, simplified to about 20 m</td></tr>
         <tr><th><a href="https://carto.com/basemaps">CARTO Positron</a>, with <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> data</th><td>Streets, water, place names</td><td>Live</td><td>Background only</td></tr>
         <tr class="group"><td colspan="4">Used inside LAI's model</td></tr>
         <tr><th>American Community Survey, 5-year</th><td>Gross rent, owner costs, cars, transit commute share, household size, commuters, income, tenure, housing stock</td><td>2012–2016</td><td>Training data</td></tr>
@@ -75,7 +77,7 @@
       <li><b>LAI model</b><span>HUD, DOT and CNT fit regressions nationwide, then predict H and T for eight households in every tract.</span></li>
       <li><b>Download</b><span>Fetches all 1,460 populated Massachusetts tracts, keeps nine fields per household, checks the totals, saves them as GeoJSON.</span></li>
       <li><b>Page start-up</b><span>Recovers LAI's unit costs from the data and confirms they rebuild every T.</span></li>
-      <li><b>Map and panel</b><span>Colors tracts by the chosen measure; sliders recompute H+T from the unit costs.</span></li>
+      <li><b>Map and panel</b><span>Colors tracts, or towns averaged from them, by the chosen measure; sliders recompute H+T from the unit costs.</span></li>
     </ol>
   </div>
 </section>
@@ -316,7 +318,8 @@ cost per trip  agency revenue ÷ trips in urbanized area     NTD 2014</span></di
       <li><b>Geometry</b> in WGS84, 5-decimal coordinates, simplified by the server at 0.0002° (about 20 m). File size: 2.4 MB.</li>
       <li><b>Check</b> that the three cost parts sum to LAI's published <code>t_cost</code> within $1, and that combined housing equals the renter-share-weighted mean of renter and owner housing within $1, for every tract and household.</li>
       <li><b>Drop</b> tracts with no geometry or any missing value (water, parkland). 15 of the 1,475 were dropped; none in Greater Boston.</li>
-      <li><b>Write</b> one GeoJSON file. Each tract carries <code>geoid</code>, <code>county</code>, <code>region</code> and <code>p</code>, eight rows of nine numbers, one row per household. It also carries <code>rent</code>, the renter share, and <code>hr</code>, each household's renter housing cost; only the <a href="#y2026">2026 conversion</a> uses them. That conversion uses Boston-metro factors, so the map offers it for Greater Boston only.</li>
+      <li><b>Write</b> one GeoJSON file. Each tract carries <code>geoid</code>, <code>county</code>, <code>region</code> and <code>p</code>, eight rows of nine numbers, one row per household. It also carries <code>town</code>, the city or town holding its internal point; <code>hh</code>, its household count (LAI's <code>households</code>), which weights the <a href="#towns">town view</a>; <code>rent</code>, the renter share; and <code>hr</code>, each household's renter housing cost. Only the <a href="#y2026">2026 conversion</a> uses <code>rent</code> and <code>hr</code>. That conversion uses Boston-metro factors, so the map offers it for Greater Boston only.</li>
+      <li><b>Towns:</b> a second file holds the outlines of the 313 cities and towns that contain at least one tract, each with its county and LAI region. Town names are checked to be unique, since the map keys towns by name.</li>
     </ol>
 
     <figure class="record" aria-labelledby="rec-cap">
@@ -379,11 +382,15 @@ cost per trip  agency revenue ÷ trips in urbanized area     NTD 2014</span></di
     </ul>
     <p>The selected region's tracts (all 1,460 for All Massachusetts) are split into seven classes with equal numbers of tracts. Tied values merge classes, so a legend can show fewer than seven. Tracts are not weighted by population.</p>
 
+    <h3 id="towns">Cities and towns</h3>
+    <p>The <b>Areas</b> menu can color the map by city or town (2010 Census county subdivisions) instead of by tract. Each tract belongs to the town holding its internal point, so a tract that crosses a town line counts toward one town only. Within a town, the page averages every per-household amount (housing, cars, miles, trips and each cost part), weighted by the tract's household count (LAI's <code>households</code>), and then computes the shares of income. Averaging the dollars first and dividing afterward keeps town totals intact: the town's cost per transit trip is its total transit spending divided by its total trips. Averaging each tract's cost per trip would not do that. Car and mileage costs average correctly too, because each household's income, and so its car-cost group, is the same in every tract of a region, and a town lies in one region. In 2026 dollars, each tract is converted first, with its own housing growth, and then averaged.</p>
+    <p><b>Income</b> in town view is the household-weighted mean of the tracts' medians. That is not a true town median, and the map labels it as a mean. Color classes split the region's towns into seven equal-count groups, and towns are not weighted by population. A town average hides the differences between its neighborhoods: Boston has 171 tracts. It also adds little where towns are small: 110 of the 313 towns hold a single tract.</p>
+
     <h3>Unit costs recovered from the data</h3>
     <p>The sliders need LAI's unit costs. Rather than re-implement LAI's formulas, the page reads them back out of the published outputs:</p>
     <ul>
       <li><b>Per car and per mile:</b> the median of <code>auto_own_cost ÷ cars</code> and <code>vmt_cost ÷ miles</code> within each income group. They are constant across the region, so the median recovers them exactly.</li>
-      <li><b>Per transit trip:</b> the tract's own <code>transit_cost ÷ transit_trips</code>; tracts with no modeled trips use that household's median.</li>
+      <li><b>Per transit trip:</b> the tract's own <code>transit_cost ÷ transit_trips</code>, or in town view the town's household-weighted transit spending ÷ its household-weighted trips; places with no modeled trips use that household's median.</li>
       <li><b>Income group</b> of a slider income: divide by 1.1, then apply LAI's group edges (2010 dollars). Any divisor from 1.0996 to 1.1178 reproduces the published group for all 11,680 tract–household rows; LAI's cost factor 1.0576514 only works for the Greater Boston rows.</li>
     </ul>
     <table>
@@ -400,25 +407,22 @@ cost per trip  agency revenue ÷ trips in urbanized area     NTD 2014</span></di
     <p class="note">LAI's published outputs do not exactly match its documented formula. Per-car costs run about 4.5% above the methodology's Table 13 totals × 1.0576514; per-mile costs are within about 1% of the formula without that inflation factor. The map follows the published outputs.</p>
 
     <h3>Self-check</h3>
-    <p>An automated test rebuilds T from the recovered unit costs for all 1,460 tracts × 8 households and requires each to land within $25 of LAI's value, and each income in its published group. It repeats the T check on the 2026 figures, checks that the conversion with every factor at 1 changes nothing, and checks that renter and owner housing are inflated separately. All pass.</p>
+    <p>An automated test rebuilds T from the recovered unit costs for all 1,460 tracts × 8 households and requires each to land within $25 of LAI's value, and each income in its published group. It repeats the T check on the 313 town averages, after checking that every tract falls in a drawn town and that each household's car-cost group is the same across a town's tracts. It repeats the T check on the 2026 figures, checks that the conversion with every factor at 1 changes nothing, and checks that renter and owner housing are inflated separately. All pass.</p>
 
     <h3>The scenario sliders</h3>
 <div class="formula">H       = monthly housing cost × 12
-T       = cars × per car[group(income)] + miles × per mile[group(income)] + trips × tract per trip
+T       = cars × per car[group(income)] + miles × per mile[group(income)] + trips × per trip in the tract or town
 H+T (%) = (H + T) ÷ income × 100</div>
     <ul>
-      <li>Sliders start at the tract's modeled values, shown as "model" under each.</li>
+      <li>Sliders start at the tract's or town's modeled values, shown as "model" under each.</li>
       <li>With "Keep miles per car fixed", changing cars scales miles in proportion.</li>
       <li><b>The sliders do not re-run LAI.</b> Changing income only changes the car-cost group. In the model, income also predicts car ownership, driving and housing. The sliders show the budget arithmetic in a place, not how behavior would respond to policy.</li>
       <li>The dashed 45% line is CNT's common H+T benchmark (30% housing plus 15% transportation). LAI does not define it.</li>
     </ul>
 
     <h3 id="y2026">Estimated 2026 dollars</h3>
-    <p>The <b>Dollars</b> switch in the menu restates every dollar figure, including incomes, from LAI's 2016 dollars to estimated 2026 dollars, in two views that differ only in housing. Each part of H and T gets its own factor, taken from the published series that best matches it. Cars, miles driven, transit trips and where households live stay as LAI modeled them for 2012–16.</p>
-    <ul>
-      <li><b>2026, residents</b> answers "what would LAI's households pay at 2026 prices and incomes if they already live there": rents and owner costs of current tenants and owners, growing at each tract's own rate.</li>
-      <li><b>2026, moving in</b> answers "what would they pay to move there now": today's asking rents and the cost of buying today's typical home at today's mortgage rates.</li>
-    </ul>
+    <p>The <b>Dollars</b> switch in the menu restates every dollar figure, including incomes, from LAI's 2016 dollars to estimated 2026 dollars. Each part of H and T gets its own factor, taken from the published series that best matches it. Cars, miles driven, transit trips and where households live stay as LAI modeled them for 2012–16.</p>
+    <p>Housing stays what LAI measures: rents and owner costs of current tenants and owners (ACS median gross rent and with-mortgage owner costs), growing at each tract's own rate. So 2016 and 2026 compare like with like. It is not what a household moving in today would pay at asking rents or current home prices and mortgage rates, which is more.</p>
     <div class="table-scroll"><table>
       <thead><tr><th>Part</th><th class="r">Factor</th><th>From → to</th><th>Source</th></tr></thead>
       <tbody>
@@ -451,50 +455,36 @@ car-cost group                 still chosen on LAI-dollar income: 2026 income ÷
       </tbody>
       <caption>Median transit cost per trip, by household: $0.85 to $0.93 in 2026.</caption>
     </table>
-    <h3>2026, residents: each tract's own growth</h3>
-    <p>The two housing factors above are metro-wide. The residents view adjusts them per tract by how much faster or slower the tract grew than the metro, from LAI's own 2012–16 tract inputs (<code>median_gross_rent</code>, <code>median_smoc_mortgage</code>) to the ACS 2020–24 5-year medians (B25064, B25088 with a mortgage).</p>
+    <h3>Housing: each tract's own growth</h3>
+    <p>The two housing factors above are metro-wide. The conversion adjusts them per tract by how much faster or slower the tract grew than the metro, from LAI's own 2012–16 tract inputs (<code>median_gross_rent</code>, <code>median_smoc_mortgage</code>) to the ACS 2020–24 5-year medians (B25064, B25088 with a mortgage).</p>
 <div class="formula">k_rent = (tract gross rent 2020–24 ÷ tract gross rent 2012–16) ÷ (metro: $2,023 ÷ $1,274 = 1.588)
 k_own  = (tract owner costs 2020–24 ÷ tract owner costs 2012–16) ÷ (metro: $2,977 ÷ $2,256 = 1.320)
 
 <span class="c">ACS 2020–24 uses 2020 tracts; each 2010 tract takes the mean of the 2020 tracts overlapping it,
 weighted by shared land area × housing units. Clipped to the 5th–95th percentile: 0.69–1.38 for rent, 0.81–1.25 for owners.
 Tracts with a suppressed median (60 for rent, 21 for owners) keep the metro factor, k = 1.</span></div>
-    <h3>2026, moving in: market housing costs</h3>
-    <p>LAI's housing costs are what current residents pay. That includes long-time tenants and owners with mortgages taken out years ago, which is not what a household moving in faces. This view replaces the two housing factors with market ones, per tract. Income and T are as in the residents view.</p>
-<div class="formula">renter H 2026 = renter H × (asking rent 2026 + utilities) ÷ tract gross rent 2012–16
-owner H 2026  = owner H × buying cost 2026 ÷ buying cost 2015
-buying cost   = 30-year payment on 80% of the typical home value + non-mortgage owner costs
-
-<span class="c">asking rent    Zillow Observed Rent Index (ZORI), zip, Jan–Oct 2026 average
-utilities      ACS 2020–24 median gross minus median contract rent, tract, × Boston CPI-U to 2026
-home value     Zillow Home Value Index (ZHVI), middle tier, zip, 2015 and Jan–Oct 2026 averages
-mortgage rate  Freddie Mac 30-year fixed, 3.85% (2015 average) and 6.57% (2026 to date)
-other costs    ACS 2020–24 median monthly costs for owners without a mortgage (taxes, insurance, utilities,
-               fees), tract, moved to 2015 and 2026 by Boston CPI-U</span></div>
-    <p>Rent uses levels because ZORI's history is short: only 19 of the metro's 151 covered zips start by 2015. Owners use growth from 2015 because 2012–16 mortgage rates were low throughout, so buyers then paid about what LAI's owners paid. Zips map to tracts by shared land area. Median factors: 2.30 for rent (asking rent 2026 over 2012–16 gross rent; clipped to 1.61–3.97) and 2.13 for owners. 110 tracts have no ZORI zip and 47 no home value; they take the median.</p>
     <h3>What the conversion changes</h3>
     <div class="table-scroll"><table>
-      <thead><tr><th>Household</th><th class="r">Income, 2026</th><th class="r">H: LAI → residents → moving in</th><th class="r">T: LAI → 2026</th><th class="r">H+T: LAI → residents → moving in</th><th class="r">Tracts at 45%+</th></tr></thead>
+      <thead><tr><th>Household</th><th class="r">Income, 2026</th><th class="r">H: LAI → 2026</th><th class="r">T: LAI → 2026</th><th class="r">H+T: LAI → 2026</th><th class="r">Tracts at 45%+</th></tr></thead>
       <tbody class="num">
-        <tr><th>Median-income family</th><td class="r">$122,082</td><td class="r">26.7 → 26.6 → 37.3%</td><td class="r">18.9 → 15.8%</td><td class="r">45.8 → 42.5 → 53.8%</td><td class="r">58 → 20 → 96%</td></tr>
-        <tr><th>Very low-income individual</th><td class="r">$18,640</td><td class="r">54.1 → 54.7 → 74.9%</td><td class="r">50.3 → 42.1%</td><td class="r">104.1 → 98.1 → 119.9%</td><td class="r">100 → 100 → 100%</td></tr>
-        <tr><th>Working individual</th><td class="r">$61,042</td><td class="r">30.2 → 30.6 → 42.2%</td><td class="r">21.3 → 17.9%</td><td class="r">51.7 → 48.6 → 61.2%</td><td class="r">91 → 85 → 99%</td></tr>
-        <tr><th>Single professional</th><td class="r">$164,811</td><td class="r">19.4 → 19.1 → 27.0%</td><td class="r">9.5 → 8.1%</td><td class="r">29.0 → 27.3 → 35.5%</td><td class="r">0 → 0 → 2%</td></tr>
-        <tr><th>Retired couple</th><td class="r">$97,666</td><td class="r">34.3 → 33.5 → 47.7%</td><td class="r">11.5 → 9.8%</td><td class="r">46.0 → 43.5 → 58.2%</td><td class="r">57 → 35 → 98%</td></tr>
-        <tr><th>Single-parent family</th><td class="r">$61,042</td><td class="r">39.0 → 39.1 → 54.5%</td><td class="r">24.8 → 20.8%</td><td class="r">64.3 → 60.1 → 76.6%</td><td class="r">100 → 99 → 100%</td></tr>
-        <tr><th>Moderate-income family</th><td class="r">$97,666</td><td class="r">31.7 → 31.4 → 44.2%</td><td class="r">17.0 → 14.3%</td><td class="r">49.0 → 45.9 → 59.3%</td><td class="r">79 → 62 → 98%</td></tr>
-        <tr><th>Dual-professional family</th><td class="r">$183,124</td><td class="r">22.4 → 22.0 → 31.2%</td><td class="r">14.1 → 11.9%</td><td class="r">36.7 → 34.1 → 43.7%</td><td class="r">0 → 0 → 33%</td></tr>
+        <tr><th>Median-income family</th><td class="r">$122,082</td><td class="r">26.7 → 26.6%</td><td class="r">18.9 → 15.8%</td><td class="r">45.8 → 42.5%</td><td class="r">58 → 20%</td></tr>
+        <tr><th>Very low-income individual</th><td class="r">$18,640</td><td class="r">54.1 → 54.7%</td><td class="r">50.3 → 42.1%</td><td class="r">104.1 → 98.1%</td><td class="r">100 → 100%</td></tr>
+        <tr><th>Working individual</th><td class="r">$61,042</td><td class="r">30.2 → 30.6%</td><td class="r">21.3 → 17.9%</td><td class="r">51.7 → 48.6%</td><td class="r">91 → 85%</td></tr>
+        <tr><th>Single professional</th><td class="r">$164,811</td><td class="r">19.4 → 19.1%</td><td class="r">9.5 → 8.1%</td><td class="r">29.0 → 27.3%</td><td class="r">0 → 0%</td></tr>
+        <tr><th>Retired couple</th><td class="r">$97,666</td><td class="r">34.3 → 33.5%</td><td class="r">11.5 → 9.8%</td><td class="r">46.0 → 43.5%</td><td class="r">57 → 35%</td></tr>
+        <tr><th>Single-parent family</th><td class="r">$61,042</td><td class="r">39.0 → 39.1%</td><td class="r">24.8 → 20.8%</td><td class="r">64.3 → 60.1%</td><td class="r">100 → 99%</td></tr>
+        <tr><th>Moderate-income family</th><td class="r">$97,666</td><td class="r">31.7 → 31.4%</td><td class="r">17.0 → 14.3%</td><td class="r">49.0 → 45.9%</td><td class="r">79 → 62%</td></tr>
+        <tr><th>Dual-professional family</th><td class="r">$183,124</td><td class="r">22.4 → 22.0%</td><td class="r">14.1 → 11.9%</td><td class="r">36.7 → 34.1%</td><td class="r">0 → 0%</td></tr>
       </tbody>
-      <caption>Medians across tracts, unweighted. Metro incomes rose 57%, faster than car costs (about 40%), per-mile costs (about 20%) and fares (7%), so T's share of income falls for every household. For residents, housing kept pace with income, so their H+T share fell slightly. For a household moving in, housing rose far faster than income, so H+T rises by 8 to 16 points.</caption>
+      <caption>Medians across tracts, unweighted. Metro incomes rose 57%, faster than car costs (about 40%), per-mile costs (about 20%) and fares (7%), so T's share of income falls for every household. Current residents' housing kept pace with income, so H+T's share fell slightly.</caption>
     </table></div>
     <h3>Why the outer suburbs get lighter on the Housing map</h3>
-    <p>Most outer tracts are 80% or more owner-occupied, and owner costs for current owners grew more slowly than income. So in the residents view, the median-income family's housing share falls by 1.9 points on average in the 255 tracts with under 20% renters and rises 2.7 points in the 194 tracts with 60% or more. The map exaggerates this: its seven color classes are equal-count and span only about 25% to 30%, so a 1–2 point move shifts a tract one or two classes. In the moving-in view, the same tracts rise 9.9 and 16.0 points: the suburbs are cheaper for people who already own there, not for newcomers.</p>
-    <p><b>Checked against town-level data.</b> ACS 5-year medians for the 139 towns in the five counties, 2012–16 to 2020–24, show the same split. Blending each town's own rent and with-mortgage owner-cost growth by its renter share, housing costs rose 30% in the most owner-heavy quarter of towns and 45% in the most renter-heavy quarter. Single metro-wide factors applied the same way predict 34% and 43%, and miss individual towns by 7 points on average: Revere rose 52% where 43% was predicted, and Newton 23% where 37% was predicted. That is why the residents view uses each tract's own growth.</p>
+    <p>Most outer tracts are 80% or more owner-occupied, and owner costs for current owners grew more slowly than income. So the median-income family's housing share falls by 1.9 points on average in the 255 tracts with under 20% renters and rises 2.7 points in the 194 tracts with 60% or more. The map exaggerates this: its seven color classes are equal-count and span only about 25% to 30%, so a 1–2 point move shifts a tract one or two classes. The suburbs are cheaper for people who already own there, not necessarily for newcomers, whose costs the map does not show.</p>
+    <p><b>Checked against town-level data.</b> ACS 5-year medians for the 139 towns in the five counties, 2012–16 to 2020–24, show the same split. Blending each town's own rent and with-mortgage owner-cost growth by its renter share, housing costs rose 30% in the most owner-heavy quarter of towns and 45% in the most renter-heavy quarter. Single metro-wide factors applied the same way predict 34% and 43%, and miss individual towns by 7 points on average: Revere rose 52% where 43% was predicted, and Newton 23% where 37% was predicted. That is why the conversion uses each tract's own growth.</p>
     <h3>Limits of the conversion</h3>
     <ul>
       <li><b>Behavior is frozen.</b> Car ownership, driving, transit use and where each household type lives are LAI's 2012–16 predictions. Post-2020 changes such as remote work and lower transit ridership are not in the numbers.</li>
-      <li><b>Tract medians are noisy.</b> Tract ACS medians carry wide margins of error, and a ratio of two of them more so. The residents view clips its tract adjustments to the 5th–95th percentile, but single tracts can still be off. Read patterns, not tracts.</li>
-      <li><b>The moving-in view mixes sources.</b> Zillow's indexes cover zips, not tracts, and describe listings and typical homes of every size, not LAI's household types. The buying cost assumes 20% down and no mortgage insurance, so buyers with smaller down payments pay more. Asking rents are compared with what LAI's 2012–16 tenants paid, not with 2012–16 asking rents.</li>
+      <li><b>Tract medians are noisy.</b> Tract ACS medians carry wide margins of error, and a ratio of two of them more so. The conversion clips its tract adjustments to the 5th–95th percentile, but single tracts can still be off. Read patterns, not tracts.</li>
       <li><b>Medians are not unit prices.</b> ACS medians move with the mix of homes and households as well as with prices. The ACS ratios run from LAI's 2012–16 average to a single 2025 year, which is what the conversion needs, because LAI's numbers are that average.</li>
       <li><b>2026 is partly projected.</b> ACS stops at 2025, so income and housing are carried into 2026 by Boston CPI, which assumes no real income growth in 2026. NTD stops at 2025, so fares are 2025's. The 2015 NTD year stands in for LAI's 2014, the first year of the published series.</li>
       <li><b>National car indexes, fixed fuel economy.</b> Vehicle prices, insurance and repair use U.S. CPI, not Massachusetts. Fuel economy stays at LAI's 21.6 mpg; the fleet has become more efficient since 2014, so 2026 fuel cost is somewhat overstated.</li>
@@ -523,15 +513,12 @@ other costs    ACS 2020–24 median monthly costs for owners without a mortgage 
 </section>
 
 <section class="sec" id="findings">
-  <header><span class="no">7</span><h2>Findings</h2><p>What the two 2026 views show, and why Gateway Cities look lighter on the Transportation map. Numbers are medians across tracts for the median-income family unless noted; full table in <a href="#y2026">section 5</a>.</p></header>
+  <header><span class="no">7</span><h2>Findings</h2><p>What the 2026 conversion shows, and why Gateway Cities look lighter on the Transportation map. Numbers are medians across tracts for the median-income family unless noted; full table in <a href="#y2026">section 5</a>.</p></header>
   <div class="body">
-    <h3>Current residents: suburbs gained, the core lost</h3>
-    <p>In the residents view, housing's share of income falls 1.9 points in owner-heavy tracts and rises 2.7 points in renter-heavy ones. Renter costs rose 81% and owner costs 45%, against 57% income growth, and the town-level ACS data show the same split. Suburban owners, many with mortgages from years of low rates, gained ground on their incomes; core renters lost it. This describes people who stayed put, not whether a household could move in.</p>
-    <h3>Moving in: every tract got harder</h3>
-    <p>At 2026 asking rents and the cost of buying the area's typical home at 2026 mortgage rates, housing's share rises everywhere: 9.9 points in owner-heavy tracts and 16.0 in renter-heavy ones. H+T goes from 45.8% to 53.8%, and 96% of tracts are at 45% or more. The typical home costs 2.13 times as much a month to buy as in 2015, from both prices and a mortgage rate that rose from 3.85% to 6.57%. Even the dual-professional family, at 150% of the metro median, is over 45% in a third of tracts.</p>
-    <p><b>The gap between the two views is the policy story.</b> The suburbs look cheaper only for people who already own there.</p>
+    <h3>2026: suburbs gained, the core lost</h3>
+    <p>In 2026 dollars, housing's share of income falls 1.9 points in owner-heavy tracts and rises 2.7 points in renter-heavy ones. Renter costs rose 81% and owner costs 45%, against 57% income growth, and the town-level ACS data show the same split. Suburban owners, many with mortgages from years of low rates, gained ground on their incomes; core renters lost it. This describes people who stayed put, not whether a household could move in.</p>
     <h3>Transportation's share fell, on paper</h3>
-    <p>In both views T's share of income falls for every household, from 18.9% to 15.8% for the median-income family, because incomes grew 57% while car costs grew about 40%, per-mile costs about 20% and fares 7%. That is a price effect only. Car ownership, driving and transit use are still LAI's 2012–16 predictions, so remote work and lower post-2020 transit ridership are not in it, and their net effect on T is unknown: less commuting cuts driving, but riders leaving transit may own and drive more.</p>
+    <p>T's share of income falls for every household, from 18.9% to 15.8% for the median-income family, because incomes grew 57% while car costs grew about 40%, per-mile costs about 20% and fares 7%. That is a price effect only. Car ownership, driving and transit use are still LAI's 2012–16 predictions, so remote work and lower post-2020 transit ridership are not in it, and their net effect on T is unknown: less commuting cuts driving, but riders leaving transit may own and drive more.</p>
     <h3>Gateway Cities: lighter on Transportation, from place in the model</h3>
     <p>Gateway City tracts, those whose town is on the map's Gateway Cities layer, show up lighter than their surroundings on the Transportation map in LAI's 2016 dollars. The gap is modeled, not observed spending, and the equal-count color classes shape how strong it looks. It comes from fewer modeled cars and miles; higher modeled transit spending offsets only a small part of the car-and-mile savings. The broad pattern holds for all eight households, though class counts shift between them.</p>
     <div class="table-scroll"><table>
@@ -557,9 +544,9 @@ other costs    ACS 2020–24 median monthly costs for owners without a mortgage 
     <p><b>Not the same as Housing.</b> On the Housing map the same tracts are only slightly lighter (26% vs 27% of income in Greater Boston), and the seven classes span about 25% to 29%, so the color difference overstates it. Both maps hold the household fixed: residents' own incomes are about 40% lower ($53k vs $88k tract median), so these maps do not describe what residents pay.</p>
     <h3>What to cite</h3>
     <ul>
-      <li><b>Cite medians, not counts of tracts over 45%, when the median sits near the line.</b> The median-income family's 2016 median sat just above it, so a 3-point move in the residents view drops its share of tracts at 45% or more from 58% to 20%. That is a threshold effect, not evidence that Boston became affordable. The moving-in counts are far from the line and less fragile.</li>
-      <li><b>For access questions, cite the moving-in view</b>: where could a household afford to move today. For burden on current residents, cite the residents view.</li>
-      <li><b>Read patterns, not single tracts.</b> Tract ACS medians are noisy, and the moving-in view rests on zip-level Zillow data, with 110 tracts filled from the median.</li>
+      <li><b>Cite medians, not counts of tracts over 45%, when the median sits near the line.</b> The median-income family's 2016 median sat just above it, so a 3-point move in 2026 dollars drops its share of tracts at 45% or more from 58% to 20%. That is a threshold effect, not evidence that Boston became affordable.</li>
+      <li><b>2026 is burden on people already there, not access.</b> It updates what current tenants and owners pay; today's asking rents and buying costs are higher.</li>
+      <li><b>Read patterns, not single tracts.</b> Tract ACS medians are noisy.</li>
     </ul>
   </div>
 </section>
@@ -571,9 +558,10 @@ other costs    ACS 2020–24 median monthly costs for owners without a mortgage 
       <li><b>Everything is modeled.</b> Neither H nor T is what a tract's residents actually spend.</li>
       <li><b>Miles driven come from Illinois</b> odometer data, applied nationwide with an 8% adjustment.</li>
       <li><b>Tenure is blended,</b> hiding differences between owners and renters in the same tract.</li>
-      <li><b>The data are old.</b> 2012–2016 costs predate recent Boston rent and price growth and MBTA fare changes. The 2026 views update prices, incomes and housing costs, not behavior (<a href="#y2026">section 5</a>).</li>
+      <li><b>The data are old.</b> 2012–2016 costs predate recent Boston rent and price growth and MBTA fare changes. The 2026 conversion updates prices, incomes and housing costs, not behavior (<a href="#y2026">section 5</a>).</li>
       <li><b>The sliders are bookkeeping, not prediction</b> (<a href="#browser">section 5</a>).</li>
       <li><b>Boundaries are simplified</b> to about 20 m: fine regionally, not for parcel questions.</li>
+      <li><b>Town values are averages of tracts</b>, assigned by internal point, and hide the neighborhoods inside them (<a href="#towns">section 5</a>).</li>
     </ul>
   </div>
 </section>

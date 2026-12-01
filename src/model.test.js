@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { BOSTON, R, TO_2026, binOf, compute, convert, deriveCosts } from "./model.js";
+import { BOSTON, R, TO_2026, binOf, compute, convert, deriveCosts, townsOf } from "./model.js";
 
 const { features } = await Bun.file(`${import.meta.dir}/../data/lai_tracts.geojson`).json();
 const rows = features.flatMap(f => f.properties.p);
@@ -28,6 +28,19 @@ test("income binning reproduces LAI's published income_bin", () => {
 
 test("slider cost formula reproduces LAI's T at model values", () => {
   expect(worstT(features)).toBeLessThan(25);
+});
+
+test("town view: every tract belongs to a drawn town, and the slider formula reproduces each town's T", async () => {
+  const shapes = (await Bun.file(`${import.meta.dir}/../data/towns.geojson`).json()).features;
+  const towns = townsOf(features, shapes);
+  expect(towns.reduce((a, t) => a + t.properties.tracts, 0)).toBe(features.length);
+  // Averaging is only valid if income and income group are the same across a town's tracts.
+  for (const t of towns) {
+    const ts = features.filter(f => f.properties.town === t.properties.town);
+    for (const f of ts) t.properties.p.forEach((row, i) => expect(f.properties.p[i][R.BIN]).toBe(row[R.BIN]));
+    for (const row of t.properties.p) expect(binOf(row[R.INC])).toBe(row[R.BIN]);
+  }
+  expect(worstT(towns)).toBeLessThan(25);
 });
 
 test("each view's unit costs cover all five income groups, so any slider income has a car cost", () => {
@@ -63,14 +76,40 @@ test("per-tract housing factors scale only that tract's renter and owner parts",
   );
 });
 
-test("housing_2026.json has positive factors for every Boston-region tract in both views", async () => {
+test("housing_2026.json has positive factors for every Boston-region tract", async () => {
   const h = await Bun.file(`${import.meta.dir}/../data/housing_2026.json`).json();
-  for (const view of [h.residents, h.market])
-    for (const f of features.filter(f => f.properties.region === BOSTON)) {
-      for (const v of view[f.properties.geoid]) expect(v).toBeGreaterThan(0);
-    }
+  for (const f of features.filter(f => f.properties.region === BOSTON))
+    for (const v of h.residents[f.properties.geoid]) expect(v).toBeGreaterThan(0);
 });
 
 test("slider formula reproduces converted T when income is binned in LAI dollars", () => {
   expect(worstT(convert(features, TO_2026), TO_2026.inc)).toBeLessThan(25);
+});
+
+test("ACS medians match LAI's own rent and owner-cost inputs, and B25105, for a known tract", () => {
+  expect(features.find(f => f.properties.geoid === "25001010100").properties.med).toEqual([1064, 2659, 1194]);
+});
+
+test("2026 conversion scales rent and owner medians by the tract's own factors", () => {
+  const g = features[0].properties.geoid;
+  const conv = convert(features, { ...TO_2026, rent: 2, own: 3 }, { [g]: [5, 7] });
+  features.forEach((f, k) => {
+    const [rent, own] = f.properties.med,
+      [kr, ko] = k === 0 ? [5, 7] : [1, 1];
+    if (rent) expect(conv[k].properties.med[0]).toBeCloseTo(rent * 2 * kr, 6);
+    if (own) expect(conv[k].properties.med[1]).toBeCloseTo(own * 3 * ko, 6);
+  });
+});
+
+test("town medians lie within their tracts' range", async () => {
+  const shapes = (await Bun.file(`${import.meta.dir}/../data/towns.geojson`).json()).features;
+  for (const t of townsOf(features, shapes)) {
+    const ts = features.filter(f => f.properties.town === t.properties.town);
+    t.properties.med.forEach((v, j) => {
+      const xs = ts.map(f => f.properties.med[j]).filter(x => x > 0);
+      if (!xs.length) return expect(v).toBeNull();
+      expect(v).toBeGreaterThanOrEqual(Math.min(...xs) - 1e-6);
+      expect(v).toBeLessThanOrEqual(Math.max(...xs) + 1e-6);
+    });
+  }
 });

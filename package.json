@@ -6,7 +6,7 @@
     "dev": "bun server.ts",
     "start": "NODE_ENV=production bun server.ts",
     "build": "rm -rf dist && bun build ./index.html ./methodology.html --outdir dist --minify && mkdir -p dist/data && cp data/* dist/data/",
-    "data": "bun scripts/fetch_lai.ts && bun scripts/fetch_area.ts && bun scripts/fetch_gateway.ts && bun scripts/fetch_transit.ts && bun scripts/fetch_housing.ts",
+    "data": "bun scripts/fetch_lai.ts && bun scripts/fetch_area.ts && bun scripts/fetch_towns.ts && bun scripts/fetch_transit.ts && bun scripts/fetch_housing.ts",
     "check": "tsc",
     "test": "bun test",
     "fmt": "oxfmt . '!data/**' '!*.html'"
