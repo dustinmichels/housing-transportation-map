@@ -1,9 +1,13 @@
+import katex from "katex";
 import { ArrowLeft, createIcons } from "lucide";
 import type { Feature, Tract } from "../scripts/lib.ts";
 import "./hint.ts";
 import { BOSTON } from "./model.ts";
 
 createIcons({ icons: { ArrowLeft } });
+// MathML output: browsers render it natively, so no KaTeX CSS or fonts (1.4 MB inlined) are bundled.
+for (const el of document.querySelectorAll<HTMLElement>(".tex, .math"))
+  katex.render(el.textContent!, el, { displayMode: el.classList.contains("math"), output: "mathml", throwOnError: false });
 
 // Locator map for the methodology page: the 904 Boston-region tracts, shaded by county, drawn as plain SVG.
 const COUNTIES: Record<string, string> = { "017": "Middlesex", "025": "Suffolk", "009": "Essex", "021": "Norfolk", "023": "Plymouth" };
@@ -97,6 +101,19 @@ async function drawLocator(svg: Element) {
   el("text", { x: (bx + 7).toFixed(1), y: (by - 6).toFixed(1), class: "city-label" }, "Boston");
 }
 
+// Contents rail: mark the section currently crossing the upper part of the viewport.
+const links = new Map([...document.querySelectorAll<HTMLAnchorElement>(".contents a")].map(a => [a.hash.slice(1), a]));
+const spy = new IntersectionObserver(
+  entries => {
+    for (const e of entries)
+      if (e.isIntersecting)
+        for (const [id, a] of links)
+          id === e.target.id ? a.setAttribute("aria-current", "location") : a.removeAttribute("aria-current");
+  },
+  { rootMargin: "-20% 0px -75% 0px" },
+);
+for (const id of links.keys()) spy.observe(document.getElementById(id)!);
+
 // Acronym tooltips: wrap every glossary term in page text with <abbr>; one shared tip shows instantly on hover, focus or click.
 const ACRONYMS: Record<string, string> = {
   "CPI-U": "Consumer Price Index for All Urban Consumers",
@@ -130,7 +147,7 @@ const re = new RegExp(
   "g",
 );
 const walker = document.createTreeWalker(document.querySelector(".page")!, NodeFilter.SHOW_TEXT, {
-  acceptNode: t => (t.parentElement!.closest("code, svg, abbr, title") ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT),
+  acceptNode: t => (t.parentElement!.closest("code, svg, abbr, title, .katex") ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT),
 });
 const texts: Text[] = [];
 while (walker.nextNode()) if ((walker.currentNode as Text).data.search(re) >= 0) texts.push(walker.currentNode as Text);

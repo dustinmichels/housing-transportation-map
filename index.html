@@ -16,14 +16,9 @@
     <div class="app">
       <nav class="sidebar" aria-label="Map controls">
         <header class="brand">
-          <span class="eyebrow">A heavy load</span>
           <h1>Housing + Transportation</h1>
           <p class="sub">
-            Costs across Massachusetts, by region, based on
-            <a href="https://www.hudexchange.info/programs/location-affordability-index/" target="_blank" rel="noopener"
-              >HUD/DOT Location Affordability Index v3</a
-            >
-            (2012–16 ACS).
+            Costs across Massachusetts, by region, based on HUD/DOT Location Affordability Index
           </p>
         </header>
 
@@ -54,13 +49,10 @@
             >Region
             <select id="region" autocomplete="off"></select
           ></label>
-          <label class="toggle map-toggle"
-            >Areas
-            <select id="unit" autocomplete="off">
-              <option value="tract">Census tracts</option>
-              <option value="town">Cities and towns</option>
-            </select></label
-          >
+          <div id="unit" class="seg" role="radiogroup" aria-label="Map areas">
+            <label><input type="radio" name="unit" value="tract" checked autocomplete="off" /><span>Tracts</span></label>
+            <label><input type="radio" name="unit" value="town" autocomplete="off" /><span>Towns</span></label>
+          </div>
           <label class="toggle map-toggle"><input type="checkbox" id="roads" autocomplete="off" /> Roads and rail</label>
           <label class="toggle map-toggle"><input type="checkbox" id="transit" autocomplete="off" /> MBTA lines</label>
           <label class="toggle map-toggle"><input type="checkbox" id="gateway" autocomplete="off" /> Gateway Cities</label>

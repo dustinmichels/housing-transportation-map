@@ -24,8 +24,23 @@ export type Tract = {
   med: (number | null)[];
   p: number[][];
 };
-/** data/towns.geojson properties, written by fetch_towns.ts. */
-export type TownShape = { name: string; county: string; region: number | null };
+/** data/towns.geojson properties, written by fetch_towns.ts. `tract`: for a town holding no tract's internal point,
+ * the tract holding the town's own internal point, whose values the town shows. */
+export type TownShape = { name: string; county: string; region: number | null; tract?: string };
+
+/** Whether point (x, y) lies in a Polygon or MultiPolygon. */
+export function inside(x: number, y: number, geom: Geometry) {
+  // Even-odd ray cast over every ring, so holes and multipolygons just work.
+  const polys = (geom.type === "MultiPolygon" ? geom.coordinates : [geom.coordinates]) as number[][][][];
+  let hit = false;
+  for (const ring of polys.flat())
+    for (let i = 1; i < ring.length; i++) {
+      const [x1, y1] = ring[i - 1],
+        [x2, y2] = ring[i];
+      if (y1 > y !== y2 > y && x < x1 + ((y - y1) * (x2 - x1)) / (y2 - y1)) hit = !hit;
+    }
+  return hit;
+}
 
 /** GeoJSON features from an ArcGIS REST layer's query endpoint, every page. POST for long field lists. */
 export async function arcgis<P>(layer: string, params: Record<string, string | number>, post = false): Promise<Feature<P>[]> {

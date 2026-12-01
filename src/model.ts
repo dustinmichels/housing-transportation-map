@@ -132,10 +132,12 @@ export function metricValue(props: Place, i: number, key: string): number | null
 // household-weighted mean of the town's tract rows. Every column is per household, so town totals hold: the
 // panel's $/trip, CTRANSIT / TRIPS, is the town's transit dollars over its trips. INC and BIN are set
 // region-wide and a town lies in one region. `mhi` and `med` average tract medians, so they are not true town medians.
+// A town holding no tract (TownShape.tract) shows its host tract's values, with `tracts` 0 and `shares` its GEOID.
 export function townsOf(tracts: Feature<Tract>[], shapes: Feature<TownShape>[]) {
   const byTown = Map.groupBy(tracts, f => f.properties.town);
-  return shapes.flatMap<Feature<Place & { tracts: number }>>(({ geometry, properties: { name, county, region } }) => {
-    const ts = byTown.get(name);
+  return shapes.flatMap<Feature<Place & { tracts: number; shares?: string }>>(({ geometry, properties: { name, county, region, tract } }) => {
+    const host = tract && tracts.find(f => f.properties.geoid === tract);
+    const ts = host ? [host] : byTown.get(name);
     if (!ts) return [];
     const mean = (val: (f: Feature<Tract>) => number, fs = ts) =>
       fs.reduce((a, f) => a + f.properties.hh * val(f), 0) / fs.reduce((a, f) => a + f.properties.hh, 0);
@@ -148,7 +150,8 @@ export function townsOf(tracts: Feature<Tract>[], shapes: Feature<TownShape>[]) 
         town: name,
         county,
         region,
-        tracts: ts.length,
+        tracts: host ? 0 : ts.length,
+        ...(host && { shares: host.properties.geoid }),
         hh: ts.reduce((a, f) => a + f.properties.hh, 0),
         mhi: withMhi.length ? mean(f => f.properties.mhi!, withMhi) : null,
         // Each median weighted by the households it describes: renters, owners, all.

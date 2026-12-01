@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Data and methodology: Massachusetts H+T explorer</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="./src/doc.css">
 <link rel="icon" type="image/svg+xml" href="./src/favicon.svg">
 </head>
@@ -25,7 +25,7 @@
     <dl class="glance">
       <dt>Source</dt><dd><b>HUD/DOT Location Affordability Index, v3</b> (LAI)</dd>
       <dt>Data years</dt><dd>2012–2016 American Community Survey, in 2016 dollars</dd>
-      <dt>Unit</dt><dd>1,460 census tracts covering Massachusetts, in nine LAI regions, or 313 cities and towns averaged from them</dd>
+      <dt>Unit</dt><dd>1,460 census tracts covering Massachusetts, in nine LAI regions, or all 351 cities and towns averaged from them</dd>
       <dt>Household</dt><dd>Eight standard profiles, not actual residents</dd>
       <dt>Observed</dt><dd>ACS 2012–2016 tract medians of income, rent and owner costs, as <a href="#browser">reference maps</a></dd>
     </dl>
@@ -34,7 +34,11 @@
     <svg id="tracts" role="img" aria-label="Map of the 904 census tracts in the explorer, shaded by county: Middlesex 317, Suffolk 195, Essex 162, Norfolk 130, Plymouth 100." viewBox="0 0 720 760"></svg>
     <figcaption>Greater Boston: 904 tracts in five Massachusetts counties, with each county's tract count. The metro area's 89 New Hampshire tracts are not included. The explorer also covers the rest of Massachusetts in eight more regions.</figcaption>
   </figure>
-  <ol class="contents" aria-label="Contents">
+</header>
+
+<div class="doc">
+<nav class="contents" aria-label="Contents">
+  <ol>
     <li><a href="#sources">Sources</a></li>
     <li><a href="#pipeline">Pipeline</a></li>
     <li><a href="#lai">The LAI model</a></li>
@@ -45,7 +49,8 @@
     <li><a href="#limits">Limitations</a></li>
     <li><a href="#refs">References</a></li>
   </ol>
-</header>
+</nav>
+<main>
 
 <section class="sec" id="sources">
   <header><span class="no">1</span><h2>Data sources</h2><p>The map reads LAI directly. Everything else reaches it through LAI's model.</p></header>
@@ -85,126 +90,156 @@
 </section>
 
 <section class="sec" id="lai">
-  <header><span class="no">3</span><h2>How LAI produces each number</h2><p>A statistical model, not a spending survey. Every coefficient below is from HUD's <cite>LAI Version 3: Data and Methodology</cite> (2019), Tables 5–13.</p></header>
+  <header><span class="no">3</span><h2>How LAI produces each number</h2><p>A statistical model, not a spending survey. Details from HUD's <cite>LAI Version 3: Data and Methodology</cite> (2019).</p></header>
   <div class="body">
-    <p>HUD and DOT built LAI with the Center for Neighborhood Technology (CNT), the group behind the H+T Affordability Index. Two models are fitted once, nationally, on all 72,241 occupied tracts. They are then re-run for each tract with a fixed household in place of the tract's real residents.</p>
+    <p>LAI answers one question: <em>what would this household pay for housing and travel if it lived in this tract?</em> Nobody surveys that directly. HUD and DOT, with the Center for Neighborhood Technology (CNT), estimate it in three steps.</p>
+    <ol class="steps three">
+      <li><b>Learn</b><span>Across every occupied U.S. tract, measure how housing cost, car ownership, transit use and driving vary with who lives there and what the neighborhood is like.</span></li>
+      <li><b>Predict</b><span>Rerun those relationships for each tract with a standard household in place of the real residents.</span></li>
+      <li><b>Price</b><span>Turn predicted cars, miles and transit trips into dollars with regional costs, add housing, divide by income.</span></li>
+    </ol>
+
+    <h3>What goes in</h3>
+    <p>Three kinds of input drive the predictions. The <b>household</b> is the only one that changes between the eight profiles. The <b>neighborhood</b> describes the tract: how dense it is, how close it is to jobs and shops, and what kind of housing it has. The <b>region</b> sets the income scale. Regional <b>prices</b> come in only at the end, to cost out the travel.</p>
     <div class="legend"><span class="k-house">Housing</span><span class="k-own">Cars</span><span class="k-drive">Miles driven</span><span class="k-transit">Transit</span></div>
-
-    <h3>End to end</h3>
     <figure class="fig">
-      <svg viewBox="0 0 880 392" role="img" aria-label="Flowchart. ACS, TIGER and LODES data become 24 tract variables, which train a joint model of cars, housing cost and transit share and a miles-driven model fitted on Illinois odometer readings. Both are run per household profile. Car, mile and transit predictions are priced with CES, EIA and NTD costs into T; predicted housing cost is H; owner and renter results are blended and divided by income.">
+      <svg viewBox="0 0 880 500" role="img" aria-label="Flowchart. Household inputs (income relative to the area median, people, commuters), neighborhood inputs (homes per acre and block size, access to jobs and shops, jobs nearby and commute distance, single-family and renter shares, rooms per home) and the region's median income feed a joint model of housing cost, cars and transit use, and a separate miles-driven model. Their predictions are housing cost, cars, transit use and miles. Housing times 12 is H. Cars, transit and miles, priced with regional car costs, gas prices and transit fares, give T. H plus T divided by income is the share the map shows.">
         <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
-        <rect class="src" x="1" y="10" width="170" height="34" rx="4"/><text class="t" x="13" y="32">ACS 2012–16</text>
-        <rect class="src" x="1" y="52" width="170" height="34" rx="4"/><text class="t" x="13" y="74">TIGER/Line 2016</text>
-        <rect class="src" x="1" y="94" width="170" height="34" rx="4"/><text class="t" x="13" y="116">LODES jobs 2014</text>
-        <rect class="src" x="1" y="150" width="170" height="34" rx="4"/><text class="t" x="13" y="172">Illinois odometers</text>
-        <rect class="src" x="1" y="262" width="170" height="34" rx="4"/><text class="t" x="13" y="284">CES car costs</text>
-        <rect class="src" x="1" y="304" width="170" height="34" rx="4"/><text class="t" x="13" y="326">EIA gas, 21.6 mpg</text>
-        <rect class="src" x="1" y="346" width="170" height="34" rx="4"/><text class="t" x="13" y="368">NTD fares 2014</text>
+        <rect class="box swap" x="1" y="10" width="260" height="118"/>
+        <text class="t" x="15" y="34">Household</text>
+        <text x="15" y="56">Income vs. the area median</text>
+        <text x="15" y="76">People</text>
+        <text x="15" y="96">Commuters</text>
+        <text class="m" x="15" y="118">1 of 8 profiles</text>
 
-        <rect class="box" x="215" y="10" width="170" height="118"/>
-        <text class="t" x="227" y="34">24 tract variables</text>
-        <text x="227" y="54">18 inputs, 6 outcomes</text>
-        <text x="227" y="72">for 72,241 tracts</text>
-        <text x="227" y="92">ln or √ to straighten,</text>
-        <text x="227" y="110">then z-scored</text>
+        <rect class="src" x="1" y="146" width="260" height="172"/>
+        <text class="t" x="15" y="170">Neighborhood: the tract</text>
+        <text x="15" y="194">Homes per acre, block size</text>
+        <text x="15" y="214">Access to jobs and shops</text>
+        <text x="15" y="234">Jobs nearby, commute distance</text>
+        <text x="15" y="254">Single-family share, renter share</text>
+        <text x="15" y="274">Rooms per home</text>
+        <text class="m" x="15" y="304">same for every profile</text>
 
-        <rect class="box" x="430" y="10" width="180" height="100"/>
-        <text class="t" x="442" y="34">Joint model (SEM)</text>
-        <text x="442" y="54">6 equations: cars,</text>
-        <text x="442" y="72">housing cost, transit</text>
-        <text x="442" y="90">share × owner, renter</text>
-        <rect class="k-drive" x="430" y="128" width="180" height="72"/>
-        <text class="t" x="442" y="152">Miles-driven model</text>
-        <text x="442" y="172">OLS with interactions</text>
-        <text x="442" y="190">+8% to match U.S.</text>
+        <rect class="src" x="1" y="336" width="260" height="64"/>
+        <text class="t" x="15" y="360">Region</text>
+        <text x="15" y="382">Area median income</text>
 
-        <rect class="box" x="655" y="10" width="224" height="190"/>
-        <text class="t" x="667" y="34">Run per household</text>
-        <text x="667" y="56">8 profiles × owner, renter</text>
-        <text x="667" y="80">Place inputs: the tract's</text>
-        <text x="667" y="98">Household inputs: the profile's</text>
-        <text x="667" y="116">Other tenure: as observed</text>
-        <text x="667" y="146">16 joint-model runs and</text>
-        <text x="667" y="164">8 miles runs per tract</text>
+        <rect class="src" x="1" y="418" width="260" height="80"/>
+        <text class="t" x="15" y="442">Regional prices</text>
+        <text x="15" y="462">Car costs by income (CES)</text>
+        <text x="15" y="482">Gas price (EIA), fares (NTD)</text>
 
-        <rect class="box" x="430" y="262" width="180" height="118"/>
-        <text class="t" x="442" y="286">Price the travel</text>
-        <text x="442" y="306">cars × cost per car</text>
-        <text x="442" y="324">miles × cost per mile</text>
-        <text x="442" y="342">transit share → trips</text>
-        <text x="442" y="360">trips × cost per trip</text>
+        <path class="ln" d="M261,69 H285 M261,232 H285 M261,368 H285 M285,69 V368"/>
+        <path class="ln" d="M285,115 H308" marker-end="url(#ar)"/>
+        <path class="ln" d="M285,275 H308" marker-end="url(#ar)"/>
 
-        <rect class="box out" x="655" y="262" width="224" height="118"/>
-        <text class="t" x="667" y="286">Per tract and household</text>
-        <text x="667" y="306">H = predicted housing cost</text>
-        <text x="667" y="324">T = priced travel</text>
-        <text x="667" y="342">owner, renter blended</text>
-        <text x="667" y="360">by renter share; ÷ income</text>
+        <rect class="box" x="310" y="40" width="190" height="150"/>
+        <text class="t" x="324" y="66">Joint model</text>
+        <text x="324" y="88">Housing cost, cars and</text>
+        <text x="324" y="106">transit use, predicted</text>
+        <text x="324" y="124">together: each one</text>
+        <text x="324" y="142">feeds the others</text>
+        <text class="m" x="324" y="176">ACS, 72,241 tracts</text>
 
-        <path class="ln" d="M171,27 C195,27 190,40 213,40" marker-end="url(#ar)"/>
-        <path class="ln" d="M171,69 H213" marker-end="url(#ar)"/>
-        <path class="ln" d="M171,111 C195,111 190,98 213,98" marker-end="url(#ar)"/>
-        <path class="ln" d="M385,50 C408,50 405,58 428,58" marker-end="url(#ar)"/>
-        <path class="ln" d="M385,110 C410,110 400,150 428,150" marker-end="url(#ar)"/>
-        <path class="ln" d="M171,167 C300,167 300,178 428,178" marker-end="url(#ar)"/>
-        <path class="ln" d="M610,60 H653" marker-end="url(#ar)"/>
-        <path class="ln" d="M610,164 H653" marker-end="url(#ar)"/>
-        <path class="ln" d="M700,200 V230 H520 V260" marker-end="url(#ar)"/>
-        <text x="528" y="223">cars, miles, transit share</text>
-        <path class="ln" d="M840,200 V260" marker-end="url(#ar)"/>
-        <text x="832" y="236" text-anchor="end">housing cost</text>
-        <path class="ln" d="M171,279 C300,279 300,286 428,286" marker-end="url(#ar)"/>
-        <path class="ln" d="M171,321 H428" marker-end="url(#ar)"/>
-        <path class="ln" d="M171,363 C300,363 300,356 428,356" marker-end="url(#ar)"/>
-        <path class="ln" d="M610,321 H653" marker-end="url(#ar)"/>
-        <text class="m" x="626" y="314">T</text>
+        <rect class="box" x="310" y="220" width="190" height="110"/>
+        <text class="t" x="324" y="246">Miles model</text>
+        <text x="324" y="268">Driving per household</text>
+        <text class="m" x="324" y="316">Illinois odometers</text>
+
+        <path class="ln" d="M500,115 H522 M522,70 V170"/>
+        <path class="ln" d="M522,70 H543" marker-end="url(#ar)"/>
+        <path class="ln" d="M522,120 H543" marker-end="url(#ar)"/>
+        <path class="ln" d="M522,170 H543" marker-end="url(#ar)"/>
+        <path class="ln" d="M500,250 H543" marker-end="url(#ar)"/>
+
+        <rect class="k-house" x="545" y="50" width="150" height="40"/><text x="559" y="75">housing cost</text>
+        <rect class="k-own" x="545" y="100" width="150" height="40"/><text x="559" y="125">cars</text>
+        <rect class="k-transit" x="545" y="150" width="150" height="40"/><text x="559" y="175">transit use</text>
+        <rect class="k-drive" x="545" y="230" width="150" height="40"/><text x="559" y="255">miles driven</text>
+
+        <rect class="box" x="725" y="110" width="130" height="190"/>
+        <text class="t" x="739" y="136">T: travel</text>
+        <text x="739" y="160">cars × per car</text>
+        <text x="739" y="180">+ miles × per mile</text>
+        <text x="739" y="200">+ trips × per trip</text>
+        <text class="m" x="739" y="286">$ per year</text>
+        <path class="ln" d="M695,120 H723" marker-end="url(#ar)"/>
+        <path class="ln" d="M695,170 H723" marker-end="url(#ar)"/>
+        <path class="ln" d="M695,250 H723" marker-end="url(#ar)"/>
+        <path class="ln" d="M261,458 H520 V290 H723" marker-end="url(#ar)"/>
+        <text x="535" y="284">unit costs</text>
+
+        <path class="ln" d="M695,70 H868 V338" marker-end="url(#ar)"/>
+        <text x="782" y="62" text-anchor="middle">× 12 = H</text>
+        <path class="ln" d="M790,300 V338" marker-end="url(#ar)"/>
+        <text class="m" x="798" y="325">T</text>
+
+        <rect class="box out" x="725" y="340" width="154" height="100"/>
+        <text class="t" x="739" y="366">H+T share</text>
+        <text x="739" y="388">(H + T) ÷ income</text>
+        <text class="m" x="739" y="424">what the map shows</text>
       </svg>
-      <figcaption>Housing cost is itself a model prediction, not the tract's observed rent; it comes out of the same joint model as cars and transit use. Only travel needs pricing.</figcaption>
+      <figcaption>Housing cost is a model prediction, not the tract's observed rent: it comes out of the same model as cars and transit use, so only travel needs pricing. Each model is run twice per profile, once as an owner and once as a renter, and the two results are blended by the tract's renter share.</figcaption>
     </figure>
 
-    <h3>Inside the joint model: six outcomes that move together</h3>
-    <p>The structural equation model (SEM) predicts three things for owners and three for renters. Each outcome also appears as an input to others, so all six are solved at once. Arrows show those links; thicker means stronger.</p>
+    <h3>Learn, then predict</h3>
+    <p>The models are fitted once, nationally, on real tracts: their residents, their neighborhoods, and what those residents were observed to pay and own. The fitted weights are then reused with a standard household dropped into every tract. Since the household is the same everywhere, differences between tracts on the map come only from place.</p>
     <figure class="fig">
-      <svg viewBox="0 0 880 450" role="img" aria-label="Path diagram. Owner and renter housing costs, cars per household and transit commute shares, with coefficients: renter housing from owner housing +0.309, owner housing from renter housing +0.092; renter cars from owner cars +0.188, owner cars from renter cars +0.150; renter transit from owner transit +0.434, owner transit from renter transit +0.246; owner cars from owner housing +0.048, renter cars from renter housing +0.144; owner transit from owner cars −0.305, renter transit from renter cars −0.274; owner transit from owner housing +0.085, renter transit from renter housing −0.009.">
-        <defs><marker id="ar2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
-        <text class="t" x="230" y="36" text-anchor="middle">Owners</text>
-        <text class="t" x="650" y="36" text-anchor="middle">Renters</text>
+      <svg viewBox="0 0 880 224" role="img" aria-label="Two lanes. Learn, on every U.S. tract: actual residents plus the neighborhood, matched to what they pay and own (rent, cars, transit, miles), fit the model's weights. Predict, on every tract for 8 households: a standard household plus the same neighborhood run through the fitted model give predictions for that household in that place.">
+        <defs><marker id="ar2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
+        <text class="t" x="1" y="18">1. Learn: every U.S. tract, once</text>
+        <rect class="src" x="1" y="30" width="195" height="70"/>
+        <text class="t" x="15" y="58">Actual residents</text><text x="15" y="80">income, size, commuters</text>
+        <text class="t" x="208" y="70" text-anchor="middle">+</text>
+        <rect class="src" x="220" y="30" width="200" height="70"/>
+        <text class="t" x="234" y="58">The neighborhood</text><text x="234" y="80">density, jobs, housing</text>
+        <rect class="box" x="470" y="30" width="170" height="70"/>
+        <text class="t" x="484" y="58">Fit the model</text><text x="484" y="80">find the weights</text>
+        <rect class="src" x="690" y="30" width="189" height="70"/>
+        <text class="t" x="704" y="58">What they pay, own</text><text x="704" y="80">rent, cars, transit, miles</text>
+        <path class="ln" d="M420,65 H468" marker-end="url(#ar2)"/>
+        <path class="ln" d="M690,65 H642" marker-end="url(#ar2)"/>
+        <path class="ln" d="M555,100 V148" marker-end="url(#ar2)"/>
+        <text x="565" y="129">weights</text>
 
-        <rect class="k-house" x="120" y="60" width="220" height="64"/>
-        <text class="t" x="230" y="88" text-anchor="middle">Housing cost</text><text x="230" y="108" text-anchor="middle">R² 78.5%</text>
-        <rect class="k-house" x="540" y="60" width="220" height="64"/>
-        <text class="t" x="650" y="88" text-anchor="middle">Housing cost</text><text x="650" y="108" text-anchor="middle">R² 75.6%</text>
-        <rect class="k-own" x="120" y="200" width="220" height="64"/>
-        <text class="t" x="230" y="228" text-anchor="middle">Cars per household</text><text x="230" y="248" text-anchor="middle">R² 72.4%</text>
-        <rect class="k-own" x="540" y="200" width="220" height="64"/>
-        <text class="t" x="650" y="228" text-anchor="middle">Cars per household</text><text x="650" y="248" text-anchor="middle">R² 71.3%</text>
-        <rect class="k-transit" x="120" y="340" width="220" height="64"/>
-        <text class="t" x="230" y="368" text-anchor="middle">Transit commute share</text><text x="230" y="388" text-anchor="middle">R² 73.4%</text>
-        <rect class="k-transit" x="540" y="340" width="220" height="64"/>
-        <text class="t" x="650" y="368" text-anchor="middle">Transit commute share</text><text x="650" y="388" text-anchor="middle">R² 77.9%</text>
-
-        <path class="ln" stroke-width="3.5" d="M342,82 H536" marker-end="url(#ar2)"/><text class="m" x="440" y="74" text-anchor="middle">+0.309</text>
-        <path class="ln" stroke-width="1.7" d="M538,104 H344" marker-end="url(#ar2)"/><text class="m" x="440" y="122" text-anchor="middle">+0.092</text>
-        <path class="ln" stroke-width="2.5" d="M342,222 H536" marker-end="url(#ar2)"/><text class="m" x="440" y="214" text-anchor="middle">+0.188</text>
-        <path class="ln" stroke-width="2.2" d="M538,244 H344" marker-end="url(#ar2)"/><text class="m" x="440" y="262" text-anchor="middle">+0.150</text>
-        <path class="ln" stroke-width="4.5" d="M342,362 H536" marker-end="url(#ar2)"/><text class="m" x="440" y="354" text-anchor="middle">+0.434</text>
-        <path class="ln" stroke-width="3" d="M538,384 H344" marker-end="url(#ar2)"/><text class="m" x="440" y="402" text-anchor="middle">+0.246</text>
-
-        <path class="ln" stroke-width="1.4" d="M230,124 V196" marker-end="url(#ar2)"/><text class="m" x="240" y="165">+0.048</text>
-        <path class="ln" stroke-width="2.2" d="M650,124 V196" marker-end="url(#ar2)"/><text class="m" x="660" y="165">+0.144</text>
-        <path class="ln neg" stroke-width="3.4" d="M230,264 V336" marker-end="url(#ar2)"/><text class="m" x="240" y="305">−0.305</text>
-        <path class="ln neg" stroke-width="3.2" d="M650,264 V336" marker-end="url(#ar2)"/><text class="m" x="660" y="305">−0.274</text>
-        <path class="ln" stroke-width="1.7" d="M120,92 C50,92 50,372 116,372" marker-end="url(#ar2)"/><text class="m" x="62" y="236" text-anchor="end">+0.085</text>
-        <path class="ln neg" stroke-width="1.1" d="M760,92 C830,92 830,372 764,372" marker-end="url(#ar2)"/><text class="m" x="818" y="236">−0.009</text>
-
-        <text x="440" y="440" text-anchor="middle">Each box also takes 8 to 15 of the 18 inputs in the table below. Dashed = negative.</text>
+        <text class="t" x="1" y="140">2. Predict: every tract × 8 households</text>
+        <rect class="box swap" x="1" y="150" width="195" height="70"/>
+        <text class="t" x="15" y="178">Standard household</text><text x="15" y="200">1 of 8 profiles</text>
+        <text class="t" x="208" y="190" text-anchor="middle">+</text>
+        <rect class="src" x="220" y="150" width="200" height="70"/>
+        <text class="t" x="234" y="178">Same neighborhood</text><text x="234" y="200">the tract's real data</text>
+        <rect class="box" x="470" y="150" width="170" height="70"/>
+        <text class="t" x="484" y="178">Fitted model</text><text x="484" y="200">same weights</text>
+        <rect class="box out" x="690" y="150" width="189" height="70"/>
+        <text class="t" x="704" y="178">Predictions</text><text x="704" y="200">this household, here</text>
+        <path class="ln" d="M420,185 H468" marker-end="url(#ar2)"/>
+        <path class="ln" d="M640,185 H688" marker-end="url(#ar2)"/>
       </svg>
-      <figcaption>Coefficients are in standard deviations: if owners' housing cost is one SD higher, renters' predicted housing cost rises 0.309 SD, all else equal. The model has no transit-service input, so the owner–renter transit links stand in for it (LAI Table 3). Fit: RMSEA 0.062, CFI 0.973, SRMR 0.013.</figcaption>
+      <figcaption>One wrinkle: when the profile is run as an owner, the renter-side inputs keep the tract's real values, and vice versa. That is the only way the actual residents reach the predictions, apart from training.</figcaption>
     </figure>
 
-    <h3>Every input, every equation</h3>
-    <p>Each column is one equation; blank cells are inputs that equation leaves out. Inputs marked "own tenure" use the owner value in owner equations and the renter value in renter equations.</p>
+    <h3>The math, briefly</h3>
+    <p><b>Housing, cars and transit.</b> Each input is put on a common scale: logged or square-rooted if skewed, then turned into a z-score against the national mean <span class="tex">\mu</span> and standard deviation <span class="tex">\sigma</span>. Each outcome is a weighted sum of those scores:</p>
+    <div class="math">\hat z_{\text{outcome}} = \sum_j \beta_j \, z_j, \qquad z_j = \frac{f(x_j) - \mu_j}{\sigma_j}</div>
+    <p>Some of the <span class="tex">z_j</span> are other outcomes: owner and renter housing costs, car counts and transit shares all appear in each other's equations, so the six are solved together as a structural equation model. Undoing the z-score gives the prediction; housing cost was modeled in logs, so <span class="tex">\hat H = e^{\mu + \sigma \hat z}</span>. The model has no measure of transit service itself; transit use is predicted from density, job access and the other tenure's transit use.</p>
+    <p><b>Miles driven.</b> Only Illinois has odometer data, so driving gets its own regression, fitted on 900,000+ vehicles around Chicago and St. Louis. It uses the same inputs plus their pairwise products, and every prediction is raised 8% to match a national travel survey:</p>
+    <div class="math">\widehat{\text{miles}} = 1.08 \Big( \beta_0 + \sum_{i \le j} \beta_{ij} \, x_i x_j \Big)</div>
+    <p><b>Owners and renters.</b> Each tract's renter share <span class="tex">s</span> blends the two runs. LAI does not document this, but its published values match it within $1 in every tract:</p>
+    <div class="math">\text{housing} = s \cdot \text{housing}_{\text{renter}} + (1 - s) \cdot \text{housing}_{\text{owner}}</div>
+    <p><b>Travel in dollars.</b> Predicted cars, miles and transit trips are priced with costs that are the same across the region:</p>
+    <div class="math">T = \text{cars} \cdot c_{\text{car}} + \text{miles} \cdot c_{\text{mile}} + \text{trips} \cdot c_{\text{trip}}</div>
+    <ul>
+      <li><span class="tex">c_{\text{car}}</span>: depreciation, finance and ownership per car, from the Consumer Expenditure Survey, in five income groups.</li>
+      <li><span class="tex">c_{\text{mile}}</span>: gas price ÷ fuel economy, plus upkeep.</li>
+      <li><span class="tex">c_{\text{trip}}</span>: transit agencies' fare revenue ÷ trips in the urbanized area. Trips are shared out by each tract's predicted transit use, so the area's households together pay its fare revenue.</li>
+    </ul>
+    <p><b>The share of income</b> the map shows:</p>
+    <div class="math">\text{H+T} = \frac{H + T}{\text{income}}, \qquad H = 12 \times \text{monthly housing cost}</div>
+
+    <details class="more">
+      <summary>All inputs and weights (LAI Tables 5 and 6)</summary>
+      <p>Each column is one equation; blank cells are inputs that equation leaves out. Inputs marked "own tenure" use the owner value in owner equations and the renter value in renter equations. Weights are in standard deviations: +0.309 means a one-SD rise in the input raises the outcome 0.309 SD, all else equal.</p>
     <div class="table-scroll"><table class="coef">
       <thead>
         <tr><th rowspan="2">Input</th><th rowspan="2">Transform</th><th colspan="2" class="k-own">Cars</th><th colspan="2" class="k-house">Housing cost</th><th colspan="2" class="k-transit">Transit share</th></tr>
@@ -238,77 +273,7 @@
       </tbody>
       <caption>LAI Tables 5 and 6. Green: raises the outcome; brown: lowers it. Shading scales with size. Income share and area income dominate housing cost; commuters, single-family homes and job access dominate cars and transit.</caption>
     </table></div>
-    <p>The arithmetic, per tract and household:</p>
-<div class="formula">z = (f(x) − mean) ÷ SD           f is ln, √ or none; mean and SD are national (LAI Table 6)
-z_outcome = Σ β × z_input        β from the table; no intercept, since everything is centered
-housing = exp(mean + SD × z)     renters: mean 6.816, SD 0.340 → a z of 0 is $913 a month
-
-<span class="c">Cars and transit share undo the z-score the same way, without the exp.
-Income ÷ area median for a profile is its share of the median: 1.0 for the median-income family, 0.5 for the working individual.</span></div>
-
-    <h3>Miles driven: a separate model</h3>
-    <p>Driving is fitted outside the joint model because only Illinois has odometer data: 900,000+ vehicles around Chicago and St. Louis, read in 2013 and 2015 and matched by VIN. A national check against the National Household Travel Survey found the model 8% low, so every prediction is scaled up 8%.</p>
-<div class="formula">miles = (12,373 + Σ β × input_i × input_j) × 1.08
-
-<span class="c">23 terms: squares and pairwise products of the same transformed inputs (LAI Table 10).
-Largest by fit: commuters × single-family share (−584), block density × rooms (−1,811), median commute distance (−4,756).
-Run once per profile, not per tenure, with the profile's income share, size and commuters.</span></div>
-
-    <h3>Holding the household constant</h3>
-    <p>LAI runs the fitted models with each tract's neighborhood but swaps in one of eight fixed households (<a href="#profiles">section 6</a>). Each output is what that household would be predicted to spend there, which isolates the effect of place.</p>
-    <figure class="fig">
-      <svg viewBox="0 0 880 300" role="img" aria-label="For each run, place inputs keep the tract's own values, household inputs (income share, size, commuters) come from one of eight profiles as owner or renter, and the other tenure's values stay as observed. Both models then predict housing cost, cars, transit share and miles for that household.">
-        <defs><marker id="ar3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
-        <rect class="src" x="1" y="30" width="250" height="230"/>
-        <text class="t" x="15" y="56">Place: the tract's values</text>
-        <text x="15" y="84">Households per acre</text>
-        <text x="15" y="104">Block density</text>
-        <text x="15" y="124">Job and retail job access</text>
-        <text x="15" y="144">Local job and retail density</text>
-        <text x="15" y="164">Median commute distance</text>
-        <text x="15" y="184">Rental and single-family shares</text>
-        <text x="15" y="204">Median rooms per unit</text>
-        <text x="15" y="224">Area median income (region)</text>
-        <text class="m" x="15" y="248">kept on every run</text>
-
-        <rect class="box swap" x="290" y="30" width="250" height="130"/>
-        <text class="t" x="304" y="56">Household: swapped in</text>
-        <text x="304" y="80">Income ÷ area median</text>
-        <text x="304" y="100">Household size</text>
-        <text x="304" y="120">Commuters</text>
-        <text class="m" x="304" y="146">1 of 8 profiles × owner, renter</text>
-
-        <rect class="src" x="290" y="180" width="250" height="80"/>
-        <text class="t" x="304" y="206">Other tenure: as observed</text>
-        <text x="304" y="226">Running owners? Renters' values</text>
-        <text x="304" y="244">stay at the tract's real data.</text>
-
-        <rect class="box" x="590" y="80" width="120" height="130"/>
-        <text class="t" x="650" y="140" text-anchor="middle">Joint model</text>
-        <text class="t" x="650" y="160" text-anchor="middle">+ miles model</text>
-
-        <rect class="k-house" x="750" y="40" width="129" height="40"/><text x="762" y="65">housing cost</text>
-        <rect class="k-own" x="750" y="90" width="129" height="40"/><text x="762" y="115">cars</text>
-        <rect class="k-drive" x="750" y="140" width="129" height="40"/><text x="762" y="165">miles driven</text>
-        <rect class="k-transit" x="750" y="190" width="129" height="40"/><text x="762" y="215">transit share</text>
-
-        <path class="ln" d="M540,95 C565,95 565,110 588,110" marker-end="url(#ar3)"/>
-        <path class="ln" d="M540,220 C565,220 565,190 588,190" marker-end="url(#ar3)"/>
-        <path class="ln" d="M126,260 V285 H650 V212" marker-end="url(#ar3)"/>
-        <path class="ln" d="M710,145 H730 M730,60 V210 M730,60 H748 M730,110 H748 M730,160 H748 M730,210 H748"/>
-      </svg>
-      <figcaption>So the map's differences between tracts come only from place: the same household, moved from tract to tract. Real residents' incomes and sizes enter only through the "other tenure" values and through training.</figcaption>
-    </figure>
-
-    <h3>From travel to dollars</h3>
-<div class="formula">T = cars × cost per car + miles × cost per mile + transit trips × cost per trip
-
-<span class="c">cost per car   depreciation + finance + fixed ownership     CES, by income group
-cost per mile  gas price ÷ 21.6 mpg × (1 + upkeep ratio)    EIA price, CES ratio
-cost per trip  agency revenue ÷ trips in urbanized area     NTD 2014</span></div>
-    <p>Car costs come in five income groups (under $20k, $20–40k, $40–60k, $60–100k, $100k and up, in 2010 dollars), inflated to 2016 by a factor of 1.0576514. Transit trips and cost are shared out by each tract's predicted share of transit commuters, so that all households in an urbanized area together pay its agencies' fare revenue.</p>
-    <h3>Owners and renters combined</h3>
-    <p>LAI publishes owner and renter outputs and a combined value. The map uses the combined fields (<code>model_h_cost</code>, <code>model_autos_per_hh</code> and so on). LAI's documentation does not define the combination, but the data do: combined housing equals renter share (<code>pct_renters</code>) × renter value + owner share × owner value, within $1 in every tract for every household.</p>
+    </details>
   </div>
 </section>
 
@@ -321,7 +286,7 @@ cost per trip  agency revenue ÷ trips in urbanized area     NTD 2014</span></di
       <li><b>Check</b> that the three cost parts sum to LAI's published <code>t_cost</code> within $1, for every tract and household.</li>
       <li><b>Drop</b> tracts with no geometry or any missing value (water, parkland). 15 of the 1,475 were dropped; none in Greater Boston.</li>
       <li><b>Write</b> one GeoJSON file. Each tract carries <code>geoid</code>, <code>county</code>, <code>region</code> and <code>p</code>, eight rows of nine numbers, one row per household. It also carries <code>town</code>, the city or town holding its internal point; <code>hh</code>, its household count (LAI's <code>households</code>), which weights the <a href="#towns">town view</a>; <code>rent</code>, its renter share (LAI's <code>pct_renters</code>), which weights town medians of rent and owner costs; <code>mhi</code>, its median household income (LAI's <code>median_hh_income</code>); and <code>med</code>, its ACS 2012–16 median rent, owner costs with a mortgage and housing costs of all homes, read from the Census summary file.</li>
-      <li><b>Towns:</b> a second file holds the outlines of the 313 cities and towns that contain at least one tract, each with its county and LAI region. Town names are checked to be unique, since the map keys towns by name.</li>
+      <li><b>Towns:</b> a second file holds the outlines of all 351 cities and towns, each with its county and LAI region. The 38 small towns that hold no tract's internal point also carry the tract holding their own internal point, whose values they show. Town names are checked to be unique, since the map keys towns by name.</li>
     </ol>
 
     <figure class="record" aria-labelledby="rec-cap">
@@ -387,7 +352,7 @@ cost per trip  agency revenue ÷ trips in urbanized area     NTD 2014</span></di
 
     <h3 id="towns">Cities and towns</h3>
     <p>The <b>Areas</b> menu can color the map by city or town (2010 Census county subdivisions) instead of by tract. Each tract belongs to the town holding its internal point, so a tract that crosses a town line counts toward one town only. Within a town, the page averages every per-household amount (housing, cars, miles, trips and each cost part), weighted by the tract's household count (LAI's <code>households</code>), and then computes the shares of income. Averaging the dollars first and dividing afterward keeps town totals intact: the town's cost per transit trip is its total transit spending divided by its total trips. Averaging each tract's cost per trip would not do that. Car and mileage costs average correctly too, because each household's income, and so its car-cost group, is the same in every tract of a region, and a town lies in one region.</p>
-    <p><b>Income</b> and the <b>housing medians</b> in town view are household-weighted means of the tracts' medians. Those are not true town medians, and the map labels them as means. Color classes split the region's towns into seven equal-count groups, and towns are not weighted by population. A town average hides the differences between its neighborhoods: Boston has 171 tracts. It also adds little where towns are small: 110 of the 313 towns hold a single tract.</p>
+    <p><b>Income</b> and the <b>housing medians</b> in town view are household-weighted means of the tracts' medians. Those are not true town medians, and the map labels them as means. Color classes split the region's towns into seven equal-count groups, and towns are not weighted by population. A town average hides the differences between its neighborhoods: Boston has 171 tracts. It also adds little where towns are small: 110 towns hold a single tract, and 38 hold none. Those 38, mostly in the Berkshires, the hill towns and the islands, show the values of the tract holding their internal point, which they share with a neighbor; the label names that neighbor and tract.</p>
 
     <h3>Unit costs recovered from the data</h3>
     <p>The sliders need LAI's unit costs. Rather than re-implement LAI's formulas, the page reads them back out of the published outputs:</p>
@@ -410,7 +375,7 @@ cost per trip  agency revenue ÷ trips in urbanized area     NTD 2014</span></di
     <p class="note">LAI's published outputs do not exactly match its documented formula. Per-car costs run about 4.5% above the methodology's Table 13 totals × 1.0576514; per-mile costs are within about 1% of the formula without that inflation factor. The map follows the published outputs.</p>
 
     <h3>Self-check</h3>
-    <p>An automated test rebuilds T from the recovered unit costs for all 1,460 tracts × 8 households and requires each to land within $25 of LAI's value, and each income in its published group. It repeats the T check on the 313 town averages, after checking that every tract falls in a drawn town and that each household's car-cost group is the same across a town's tracts. All pass.</p>
+    <p>An automated test rebuilds T from the recovered unit costs for all 1,460 tracts × 8 households and requires each to land within $25 of LAI's value, and each income in its published group. It repeats the T check on the 351 town values, after checking that every tract falls in a drawn town, that every town is drawn, and that each household's car-cost group is the same across a town's tracts. All pass.</p>
 
     <h3>The scenario sliders</h3>
 <div class="formula">H       = monthly housing cost × 12
@@ -503,6 +468,8 @@ H+T (%) = (H + T) ÷ income × 100</div>
     </ul>
   </div>
 </section>
+</main>
+</div>
 
 <footer class="end">
   <a href="./"><i data-lucide="arrow-left"></i> Back to the map</a>

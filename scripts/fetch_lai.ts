@@ -14,7 +14,7 @@
  * costs of all occupied homes], $/month, null where ACS suppresses them.
  */
 import { tmpdir } from "node:os";
-import { AREA, type Feature, type Geometry, LAYER, TIGER, type Tract, arcgis, round4, save } from "./lib.ts";
+import { AREA, type Feature, LAYER, TIGER, type Tract, arcgis, inside, round4, save } from "./lib.ts";
 
 const COLS = [
   "control_hh_income",
@@ -52,19 +52,6 @@ type LaiAttrs = {
 
 const tiger = <P>(layer: number, fields: string, geometry: boolean) =>
   arcgis<P>(`${TIGER}/${layer}`, { where: "STATE='25'", outFields: fields, returnGeometry: String(geometry), outSR: 4326 });
-
-function inside(x: number, y: number, geom: Geometry) {
-  // Even-odd ray cast over every ring, so holes and multipolygons just work.
-  const polys = (geom.type === "MultiPolygon" ? geom.coordinates : [geom.coordinates]) as number[][][][];
-  let hit = false;
-  for (const ring of polys.flat())
-    for (let i = 1; i < ring.length; i++) {
-      const [x1, y1] = ring[i - 1],
-        [x2, y2] = ring[i];
-      if (y1 > y !== y2 > y && x < x1 + ((y - y1) * (x2 - x1)) / (y2 - y1)) hit = !hit;
-    }
-  return hit;
-}
 
 /** Tract GEOID -> town holding its internal point. */
 async function towns() {

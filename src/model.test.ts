@@ -32,12 +32,17 @@ test("slider cost formula reproduces LAI's T at model values", () => {
   expect(worstT(features)).toBeLessThan(25);
 });
 
-test("town view: every tract belongs to a drawn town, and the slider formula reproduces each town's T", () => {
+// A town's own tracts, or the one tract it shares.
+const tractsOf = (t: Feature<Place & { shares?: string }>) =>
+  features.filter(f => (t.properties.shares ? f.properties.geoid === t.properties.shares : f.properties.town === t.properties.town));
+
+test("town view: every tract belongs to a drawn town, every town is drawn, and the slider formula reproduces each town's T", () => {
   const towns = townsOf(features, shapes);
   expect(towns.reduce((a, t) => a + t.properties.tracts, 0)).toBe(features.length);
+  expect(towns.length).toBe(shapes.length);
   // Averaging is only valid if income and income group are the same across a town's tracts.
   for (const t of towns) {
-    const ts = features.filter(f => f.properties.town === t.properties.town);
+    const ts = tractsOf(t);
     for (const f of ts) t.properties.p.forEach((row, i) => expect(f.properties.p[i][R.BIN]).toBe(row[R.BIN]));
     for (const row of t.properties.p) expect(binOf(row[R.INC])).toBe(row[R.BIN]);
   }
@@ -54,7 +59,7 @@ test("ACS medians match LAI's own rent and owner-cost inputs, and B25105, for a 
 
 test("town medians lie within their tracts' range", () => {
   for (const t of townsOf(features, shapes)) {
-    const ts = features.filter(f => f.properties.town === t.properties.town);
+    const ts = tractsOf(t);
     t.properties.med.forEach((v, j) => {
       const xs = ts.map(f => f.properties.med[j]).filter((x): x is number => x !== null && x > 0);
       if (!xs.length) return expect(v).toBeNull();

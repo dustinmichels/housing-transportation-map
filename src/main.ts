@@ -31,8 +31,8 @@ import {
   townsOf,
 } from "./model.ts";
 
-// A tract, or a town (townsOf) carrying its tract count.
-type Shown = Feature<Place & { tracts?: number }>;
+// A tract, or a town (townsOf) carrying its tract count, or the GEOID of the tract it shares.
+type Shown = Feature<Place & { tracts?: number; shares?: string }>;
 type Slider = "inc" | "hmo" | "autos" | "vmt" | "trips";
 type State = Record<Slider, number> & {
   base: Baseline & { trips: number };
@@ -88,8 +88,7 @@ const incOf = (i: number) => (region === "all" ? "varies" : usd(features[0].prop
 function hhLabels() {
   PROFILES.forEach((_, i) => ($(`inc-${i}`).textContent = incOf(i)));
   const name = REGIONS.find(([v]) => v === region)?.[1];
-  $("ami-note").textContent =
-    `AMI: median household income for ${name ?? "each tract's region"} (LAI metro or county). Map income is each tract's own median.`;
+  $("ami-note").textContent = `AMI: median household income for ${name ?? "each tract's region"} (LAI metro or county).`;
 }
 const CHIPS = ["ht", "h", "t"]; // every other metric goes in the "Other" dropdown
 $("metrics").innerHTML =
@@ -149,10 +148,14 @@ map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-ri
 const tip = new maplibregl.Popup({ closeButton: false, closeOnClick: false, className: "tip", offset: 14 });
 
 const placeName = ({ properties: p }: Shown) => `${p.town}, ${COUNTY[p.county]} Co.`;
-const tractNo = ({ properties: { geoid: g } }: Shown) => `Tract ${+g.slice(5, 9)}${g.slice(9) === "00" ? "" : "." + g.slice(9)}`;
+const tractNo = (g: string) => `Tract ${+g.slice(5, 9)}${g.slice(9) === "00" ? "" : "." + g.slice(9)}`;
 // Town features (townsOf) carry their tract count instead of a tract number.
-const subName = (f: Shown) =>
-  f.properties.tracts ? `Average of ${f.properties.tracts} tract${f.properties.tracts > 1 ? "s" : ""}` : tractNo(f);
+const subName = ({ properties: p }: Shown) =>
+  p.shares
+    ? `Shares ${data.features.find(f => f.properties.geoid === p.shares)!.properties.town}'s ${tractNo(p.shares)}`
+    : p.tracts
+      ? `Average of ${p.tracts} tract${p.tracts > 1 ? "s" : ""}`
+      : tractNo(p.geoid);
 // Metric description for tooltip and legend; town ACS values are not town medians (townsOf), so say what they are.
 const metricLong = () =>
   unit === "town" && METRICS[metric].acs
@@ -303,7 +306,7 @@ map.addLayer(
 );
 $("transit").addEventListener("change", e => setVisible(["transit-casing", "transit"], (e.target as HTMLInputElement).checked));
 
-// Gateway Cities (fetch_towns.ts): dashed city outlines above tracts and rail, under labels.
+// Gateway Cities (fetch_towns.ts): glowing city outlines above tracts and rail, under labels.
 map.addSource("gateway", { type: "geojson", data: dataUrl("gateway_cities.geojson"), promoteId: "name" });
 // Gateway city names match tract `town`s, so a city belongs to the region whose tracts carry its name.
 const gatewayFilter = (r: number | "all"): FilterSpecification =>
@@ -332,7 +335,8 @@ map.addLayer(
     source: "gateway",
     filter: gatewayFilter(region),
     layout: { ...join, visibility: "none" },
-    paint: { "line-color": "#fff", "line-width": 5 },
+    // Wide blurred halo under the core line reads as a glow.
+    paint: { "line-color": "#4fa3d9", "line-width": 10, "line-blur": 6, "line-opacity": 0.7 },
   },
   beforeLabels,
 );
@@ -343,7 +347,7 @@ map.addLayer(
     source: "gateway",
     filter: gatewayFilter(region),
     layout: { ...join, visibility: "none" },
-    paint: { "line-color": "#1f5f8b", "line-width": 2.5, "line-dasharray": [2, 1] },
+    paint: { "line-color": "#1f5f8b", "line-width": 1.5 },
   },
   beforeLabels,
 );
@@ -665,17 +669,13 @@ function update() {
     <div class="keys">${H ? `<span><i class="house"></i>Housing</span>` : ""}${T && H ? `<span><i class="trans"></i>Transportation</span>` : T ? `<span><i class="own"></i>Owning cars</span><span><i class="drive"></i>Driving</span><span><i class="transit"></i>Transit</span>` : ""}</div>
     <div class="sub">Share of income spent on ${what}</div></div>`;
 
-  const row = (
-    name: string,
-    bv: number,
-    sv: number,
-    f = usd,
-  ) => `<tr><td>${name}</td><td class="num">${f(bv)}</td>${
-    s.touched
-      ? `<td class="num">${f(sv)}</td>
+  const row = (name: string, bv: number, sv: number, f = usd) =>
+    `<tr><td>${name}</td><td class="num">${f(bv)}</td>${
+      s.touched
+        ? `<td class="num">${f(sv)}</td>
     <td class="num ${Math.abs(sv - bv) < 0.5 ? "" : sv > bv ? "up" : "down"}">${sv - bv >= 0 ? "+" : "−"}${f(Math.abs(sv - bv))}</td>`
-      : ""
-  }</tr>`;
+        : ""
+    }</tr>`;
   $("table").innerHTML =
     !H && !T
       ? ""

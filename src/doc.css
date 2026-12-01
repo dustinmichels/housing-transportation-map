@@ -1,4 +1,4 @@
-/* Methodology page: same palette, type and cards as the map (src/styles.css). Data colors match the map panel. */
+/* Methodology page: the map's palette and sans (src/styles.css), with a serif for long-form prose. Data colors match the map panel. */
 :root {
   --ink: #1e2721;
   --sub: #5b685f;
@@ -14,9 +14,9 @@
   --own: #3d6a8a;
   --drive: #7aa3c2;
   --transit: #587a63;
-  --radius: 10px;
-  --shadow: 0 1px 2px #1e272112, 0 4px 16px #1e272110;
+  --radius: 8px;
   --sans: "IBM Plex Sans", system-ui, sans-serif;
+  --serif: "Source Serif 4", Georgia, serif;
   --mono: "IBM Plex Mono", ui-monospace, monospace;
 }
 * {
@@ -24,7 +24,7 @@
 }
 html {
   scroll-behavior: smooth;
-  scroll-padding-top: 72px;
+  scroll-padding-top: 80px;
 }
 @media (prefers-reduced-motion: reduce) {
   html {
@@ -33,9 +33,9 @@ html {
 }
 body {
   margin: 0;
-  background: var(--bg);
+  background: var(--panel);
   color: var(--ink);
-  font: 16px/1.65 var(--sans);
+  font: 15px/1.6 var(--sans);
   -webkit-font-smoothing: antialiased;
 }
 a {
@@ -48,14 +48,10 @@ a:focus-visible {
   outline-offset: 2px;
   border-radius: 2px;
 }
-p,
-li {
-  max-width: 70ch;
-}
 code,
 .mono {
   font-family: var(--mono);
-  font-size: 0.84em;
+  font-size: 0.82em;
 }
 p code,
 li code,
@@ -73,22 +69,14 @@ dd code,
 .quiet {
   color: var(--sub);
 }
-.eyebrow {
-  display: block;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--accent);
-}
 
 .page {
-  max-width: 1200px;
+  max-width: 1240px;
   margin: 0 auto;
   padding: 0 40px 120px;
 }
 
-/* ---- Masthead: a frosted bar like the map's floating cards ---- */
+/* ---- Masthead ---- */
 .top {
   position: sticky;
   top: 0;
@@ -97,10 +85,10 @@ dd code,
   justify-content: space-between;
   align-items: center;
   margin: 0 -40px;
-  padding: 14px 40px;
-  border-bottom: 1px solid var(--rule);
+  padding: 12px 40px;
+  border-bottom: 1px solid var(--line);
   font-size: 13px;
-  background: #eef2ebe6;
+  background: #f9fbf7e6;
   backdrop-filter: blur(8px);
 }
 .top a,
@@ -115,10 +103,6 @@ footer.end a {
   color: var(--ink);
   text-decoration: none;
   font-weight: 500;
-  transition:
-    background 0.12s,
-    color 0.12s,
-    border-color 0.12s;
 }
 .top a:hover,
 footer.end a:hover {
@@ -131,38 +115,41 @@ footer.end a:hover {
   height: 1em;
 }
 
+/* ---- Hero: title and facts beside the locator map, which sits directly on the page ---- */
 .hero {
   display: grid;
-  grid-template-columns: repeat(12, 1fr);
-  gap: 0 40px;
-  padding: 56px 0 8px;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+  gap: 0 64px;
+  align-items: center;
+  padding: 64px 0 72px;
+  border-bottom: 1px solid var(--rule);
 }
-.hero-text {
-  grid-column: 1 / 6;
+.eyebrow {
+  display: block;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--accent);
 }
 .hero h1 {
-  font: 600 46px/1.08 var(--sans);
-  letter-spacing: -0.02em;
-  margin: 8px 0 18px;
+  font: 600 52px/1.04 var(--sans);
+  letter-spacing: -0.025em;
+  margin: 12px 0 20px;
+  text-wrap: balance;
 }
 .lede {
-  font-size: 19px;
-  line-height: 1.5;
+  font: 21px/1.45 var(--serif);
   color: var(--sub);
-  margin: 0 0 28px;
+  margin: 0 0 36px;
+  max-width: 30em;
 }
 .hero figure {
-  grid-column: 6 / 13;
   margin: 0;
-  padding: 20px;
-  background: var(--panel);
-  border-radius: var(--radius);
-  box-shadow: var(--shadow);
 }
 #tracts {
   display: block;
   width: 100%;
   height: auto;
+  max-height: 620px;
 }
 #tracts .county-label {
   font: 600 13px var(--sans);
@@ -194,145 +181,136 @@ figure > figcaption {
   max-width: 70ch;
 }
 
-/* At a glance: a definition list in a card */
+/* At a glance: label column and value column between hairlines */
 .glance {
   display: grid;
-  grid-template-columns: 7.5em 1fr;
+  grid-template-columns: 7em 1fr;
   margin: 0;
-  padding: 4px 18px;
-  background: var(--card);
-  border-radius: var(--radius);
-  box-shadow: var(--shadow);
+  border-top: 1px solid var(--ink);
   font-size: 14px;
   line-height: 1.5;
 }
 .glance dt,
 .glance dd {
   margin: 0;
-  padding: 11px 0;
+  padding: 10px 0;
   border-bottom: 1px solid var(--line);
-}
-.glance dt:last-of-type,
-.glance dd:last-of-type {
-  border-bottom: 0;
 }
 .glance dt {
   color: var(--sub);
-  font-size: 12px;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  padding-top: 13px;
 }
 .glance dd b {
   font-weight: 600;
 }
 
-/* Contents: chips with the map's numbered step badges */
+/* ---- Body: sticky contents rail beside the sections ---- */
+.doc {
+  display: grid;
+  grid-template-columns: 176px minmax(0, 1fr);
+  gap: 0 64px;
+}
 .contents {
-  grid-column: 1 / -1;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin: 44px 0 0;
-  padding: 0;
-  list-style: none;
-  font-size: 13.5px;
-  counter-reset: c;
-}
-.contents li {
-  counter-increment: c;
-  max-width: none;
-}
-.contents a {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 5px 14px 5px 5px;
-  border: 1px solid var(--rule);
-  border-radius: 999px;
-  background: var(--card);
-  color: var(--ink);
-  text-decoration: none;
-  font-weight: 500;
-  transition:
-    border-color 0.12s,
-    background 0.12s;
-}
-.contents a::before {
-  content: counter(c);
-  display: grid;
-  place-items: center;
-  width: 22px;
-  height: 22px;
-  border-radius: 50%;
-  background: var(--ink);
-  color: #fff;
-  font-size: 11px;
-  font-weight: 600;
-}
-.contents a:hover {
-  border-color: var(--sub);
-}
-
-/* ---- Sections: heading in the left column, text on the right ---- */
-.sec {
-  display: grid;
-  grid-template-columns: 3fr 9fr;
-  gap: 0 40px;
-  margin-top: 80px;
-  padding-top: 28px;
-  border-top: 1px solid var(--rule);
-}
-.sec > header {
   align-self: start;
   position: sticky;
   top: 80px;
+  padding-top: 72px;
+}
+.contents ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: c;
+  border-left: 1px solid var(--rule);
+  font-size: 14px;
+}
+.contents li {
+  counter-increment: c;
+}
+.contents a {
+  display: block;
+  margin-left: -1px;
+  padding: 5px 0 5px 14px;
+  border-left: 2px solid transparent;
+  color: var(--sub);
+  text-decoration: none;
+}
+.contents a::before {
+  content: counter(c);
+  display: inline-block;
+  width: 1.6em;
+  font: 12px/1.9 var(--mono);
+  color: var(--sub);
+}
+.contents a:hover {
+  color: var(--ink);
+}
+.contents a[aria-current] {
+  border-left-color: var(--accent);
+  color: var(--ink);
+  font-weight: 500;
+}
+.contents a[aria-current]::before {
+  color: var(--accent);
+}
+
+.sec {
+  padding-top: 72px;
+}
+.sec > header {
+  margin-bottom: 28px;
 }
 .sec > header .no {
-  display: grid;
-  place-items: center;
-  width: 30px;
-  height: 30px;
-  border-radius: 50%;
-  background: var(--ink);
-  color: #fff;
-  font-size: 13px;
-  font-weight: 600;
+  display: block;
+  font: 500 14px var(--mono);
+  color: var(--accent);
 }
 .sec h2 {
-  font: 600 23px/1.2 var(--sans);
-  letter-spacing: -0.01em;
-  margin: 14px 0 0;
+  font: 600 32px/1.15 var(--sans);
+  letter-spacing: -0.015em;
+  margin: 6px 0 0;
 }
 .sec > header p {
-  font-size: 13.5px;
-  line-height: 1.55;
+  font: 18px/1.5 var(--serif);
   color: var(--sub);
-  margin: 10px 0 0;
+  margin: 12px 0 0;
+  max-width: 38em;
+}
+.sec + .sec {
+  margin-top: 72px;
+  border-top: 1px solid var(--rule);
 }
 .body {
   min-width: 0; /* grid item: let wide tables scroll instead of widening the column */
 }
-.table-scroll {
-  overflow-x: auto;
+.body > p,
+.body > ul,
+.body > ol {
+  font: 17px/1.7 var(--serif);
+  max-width: 40em;
+}
+.body li {
+  margin: 8px 0;
 }
 .body > :first-child {
   margin-top: 0;
 }
+.body b {
+  font-weight: 600;
+}
 .body h3 {
-  font: 600 17px/1.3 var(--sans);
-  margin: 44px 0 8px;
+  font: 600 19px/1.3 var(--sans);
+  letter-spacing: -0.005em;
+  margin: 52px 0 10px;
 }
 .body ul,
 .body ol {
-  padding-left: 1.2em;
-}
-.body li {
-  margin: 6px 0;
+  padding-left: 1.3em;
 }
 .body li::marker {
   color: var(--sub);
+}
+.table-scroll {
+  overflow-x: auto;
 }
 
 /* ---- Tables ---- */
@@ -341,10 +319,10 @@ table {
   border-collapse: collapse;
   font-size: 13.5px;
   line-height: 1.45;
-  margin: 20px 0 8px;
+  margin: 24px 0 12px;
 }
 thead th {
-  font-size: 12px;
+  font-size: 12.5px;
   font-weight: 600;
   color: var(--sub);
   text-align: left;
@@ -366,12 +344,10 @@ tbody th {
   text-align: right;
 }
 tr.group td {
-  padding-top: 20px;
+  padding-top: 22px;
   color: var(--accent);
-  font-size: 11.5px;
+  font-size: 13px;
   font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
   border-bottom-color: var(--rule);
 }
 caption {
@@ -383,55 +359,59 @@ caption {
   padding-top: 10px;
 }
 
-/* ---- Pipeline: four step cards ---- */
-.steps {
+/* ---- Pipeline: four steps along one line ---- */
+.body > .steps {
+  font: 14px/1.55 var(--sans);
+  max-width: none;
   display: grid;
   grid-template-columns: repeat(4, 1fr);
-  gap: 12px;
-  margin: 0;
+  gap: 24px;
+  margin: 12px 0 0;
   padding: 0 !important;
   list-style: none;
   counter-reset: s;
 }
 .steps li {
   counter-increment: s;
+  position: relative;
   margin: 0;
-  padding: 16px;
-  background: var(--card);
-  border-radius: var(--radius);
-  box-shadow: var(--shadow);
-  font-size: 14px;
-  line-height: 1.5;
+  padding-top: 26px;
+  border-top: 2px solid var(--rule);
 }
 .steps li::before {
   content: counter(s);
+  position: absolute;
+  top: -14px;
+  left: 0;
   display: grid;
   place-items: center;
-  width: 24px;
-  height: 24px;
+  width: 26px;
+  height: 26px;
   border-radius: 50%;
-  background: var(--accent-soft);
+  background: var(--panel);
+  border: 2px solid var(--accent);
   color: var(--accent);
-  font-size: 12px;
-  font-weight: 600;
-  margin-bottom: 12px;
+  font: 600 12px var(--sans);
 }
 .steps b {
   display: block;
   margin-bottom: 4px;
+  font-size: 15px;
 }
 .steps span {
   color: var(--sub);
 }
+.body > .steps.three {
+  grid-template-columns: repeat(3, 1fr);
+}
 
 /* ---- Formulas ---- */
 .formula {
-  margin: 18px 0;
+  margin: 20px 0;
   padding: 16px 20px;
-  background: var(--card);
-  border: 1px solid var(--line);
+  background: var(--bg);
   border-left: 3px solid var(--transit);
-  border-radius: 6px;
+  border-radius: 0 6px 6px 0;
   font: 13.5px/1.75 var(--mono);
   white-space: pre;
   overflow-x: auto;
@@ -439,14 +419,26 @@ caption {
 .formula .c {
   color: var(--sub);
 }
+.math {
+  margin: 16px 0;
+  overflow-x: auto;
+}
+.katex math {
+  font-size: 1.12em;
+}
+details.more summary {
+  cursor: pointer;
+  color: var(--accent);
+  font-weight: 500;
+  margin: 24px 0 8px;
+}
 
 /* ---- Annotated byte diagram of one record ---- */
 .record {
-  margin: 32px 0 8px;
-  padding: 20px;
-  background: var(--panel);
+  margin: 36px 0 8px;
+  padding: 22px;
+  background: var(--bg);
   border-radius: var(--radius);
-  box-shadow: var(--shadow);
 }
 .record .title {
   font-size: 13.5px;
@@ -464,7 +456,7 @@ caption {
   margin: 0;
   padding: 0 !important;
   border: 1px solid var(--rule);
-  border-radius: 8px;
+  border-radius: 6px;
   overflow: hidden;
 }
 .cells li {
@@ -553,11 +545,11 @@ caption {
   --c: var(--transit);
 }
 .fig {
-  margin: 18px 0 8px;
-  padding: 22px 22px 16px;
+  margin: 20px 0 8px;
+  padding: 24px 24px 16px;
   background: var(--card);
+  border: 1px solid var(--line);
   border-radius: var(--radius);
-  box-shadow: var(--shadow);
 }
 .fig svg {
   display: block;
@@ -653,7 +645,7 @@ caption {
 .derive dd {
   margin: 0;
   padding: 8px 0;
-  border-bottom: 1px solid var(--line);
+  border-bottom: 1px solid var(--rule);
 }
 .derive dt {
   font-family: var(--mono);
@@ -670,32 +662,28 @@ caption {
   font-size: 12.5px;
 }
 
-.note {
-  font-size: 14px;
-  color: var(--ink);
-  padding: 12px 16px;
+.body > .note {
+  font: 15px/1.6 var(--sans);
+  padding: 14px 18px;
   background: var(--accent-soft);
-  border-radius: 8px;
+  border-left: 3px solid var(--accent);
+  border-radius: 0 6px 6px 0;
 }
-.refs {
-  padding-left: 0 !important;
+.body > .refs {
+  padding-left: 0;
   list-style: none;
 }
 .refs li {
   margin-bottom: 14px;
-  padding-left: 14px;
+  padding-left: 16px;
   border-left: 2px solid var(--rule);
 }
 footer.end {
-  margin-top: 88px;
+  margin-top: 96px;
   padding-top: 20px;
   border-top: 1px solid var(--rule);
   font-size: 13px;
   color: var(--sub);
-  display: flex;
-  justify-content: space-between;
-  gap: 24px;
-  flex-wrap: wrap;
 }
 
 @media (max-width: 980px) {
@@ -706,26 +694,35 @@ footer.end {
     margin: 0 -20px;
     padding: 12px 20px;
   }
-  .hero-text,
-  .hero figure {
-    grid-column: 1 / -1;
+  .top .quiet {
+    display: none;
+  }
+  .hero {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 40px 0 48px;
   }
   .hero h1 {
-    font-size: 36px;
+    font-size: 38px;
   }
   .hero figure {
-    margin-top: 32px;
+    margin-top: 40px;
   }
-  .sec {
-    grid-template-columns: 1fr;
-    margin-top: 64px;
+  .doc {
+    grid-template-columns: minmax(0, 1fr);
   }
-  .sec > header {
+  .contents {
     position: static;
-    margin-bottom: 20px;
+    padding-top: 40px;
   }
-  .steps {
+  .sec h2 {
+    font-size: 26px;
+  }
+  .body > .steps {
     grid-template-columns: 1fr 1fr;
+    row-gap: 36px;
+  }
+  .body > .steps.three {
+    grid-template-columns: 1fr;
   }
   .cells {
     grid-template-columns: repeat(3, 1fr);
