@@ -147,28 +147,38 @@ h3 {
   color: var(--sub);
 }
 .opt:has(input:checked),
-.opt:has(select:valid) {
+#more-hh:not([open]):has(input:checked) > summary {
   background: var(--accent-soft);
   border-color: var(--accent);
 }
 .opt:has(input:checked) b,
-.opt:has(select:valid) b {
+#more-hh:not([open]):has(input:checked) > summary b {
   font-weight: 600;
 }
 .opt:has(input:focus-visible),
-.opt:has(select:focus-visible),
+#more-hh > summary:focus-visible,
 .chip:has(input:focus-visible),
 .chip:has(select:focus-visible) {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
+#more-hh > summary {
+  list-style: none;
+}
+#more-hh > summary::-webkit-details-marker {
+  display: none;
+}
+#more-hh[open] > .options {
+  margin: 4px 0 0 12px;
+  padding-left: 8px;
+  border-left: 2px solid var(--rule);
+}
 .opt:has(input:disabled),
-.opt:has(select:disabled) {
+#more-hh:has(input:disabled) > summary {
   opacity: 0.4;
   cursor: not-allowed;
 }
-.opt:has(input:disabled):hover,
-.opt:has(select:disabled):hover {
+.opt:has(input:disabled):hover {
   background: none;
   border-color: transparent;
 }

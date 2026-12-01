@@ -38,34 +38,38 @@ const reselect = () => {
 };
 
 // ---- Sidebar menu ----
-const TOP_HH = [0, 6]; // median- and moderate-income families; the rest go in the "Other" dropdown
-$("profiles").innerHTML =
-  TOP_HH.map(
-    i => `
+const TOP_HH = [0, 6]; // median- and moderate-income families; the rest go in the "Other" list
+const hhOpt = i => `
   <label class="opt">
     <input type="radio" name="profile" value="${i}" ${i === profile ? "checked" : ""}>
     <span class="opt-text"><b>${PROFILES[i].name}</b><small>${PROFILES[i].detail}</small></span>
     <span class="opt-inc num" id="inc-${i}"></span>
-  </label>`,
-  ).join("") +
-  // required + hidden empty option: the select is :valid only while one of its households is active.
-  // The select is an invisible .cover over the whole row so a click anywhere opens it; #other-hh-name shows the choice.
-  `<label class="opt">
-    <span class="opt-text"><b id="other-hh-name"></b><small id="other-hh-detail"></small></span>
-    <span class="opt-inc num" id="inc-other"></span>
-    <select id="other-hh" class="cover" required><option value="" hidden>Select other</option>${PROFILES.map((p, i) =>
-      TOP_HH.includes(i) ? "" : `<option value="${i}">${p.name}</option>`,
-    ).join("")}</select>
   </label>`;
+// One radio group: the other profiles sit in a <details>, whose summary shows the choice while folded.
+$("profiles").innerHTML =
+  TOP_HH.map(hhOpt).join("") +
+  `<details id="more-hh">
+    <summary class="opt">
+      <span class="opt-text"><b id="other-hh-name"></b><small id="other-hh-detail"></small></span>
+      <span class="opt-inc num" id="inc-other"></span>
+    </summary>
+    <div class="options">${PROFILES.map((_, i) => (TOP_HH.includes(i) ? "" : hhOpt(i))).join("")}</div>
+  </details>`;
 // LAI fixes each profile's income region-wide, so any tract in the region shows it.
 const incOf = i => (region === "all" ? "varies" : usd(features[0].properties.p[i][R.INC]));
 function hhLabels() {
-  for (const i of TOP_HH) $(`inc-${i}`).textContent = incOf(i);
-  const o = $("other-hh").value;
-  $("other-hh-name").textContent = `${o ? PROFILES[o].name : "Select other"} ▾`;
-  $("other-hh-detail").textContent = o ? PROFILES[o].detail : `${PROFILES.length - TOP_HH.length} more household types`;
-  $("inc-other").textContent = o ? incOf(+o) : "";
+  PROFILES.forEach((_, i) => ($(`inc-${i}`).textContent = incOf(i)));
+  const o = TOP_HH.includes(profile) ? null : profile;
+  const open = $("more-hh").open;
+  $("other-hh-name").textContent = `${o === null || open ? "Other household types" : PROFILES[o].name} ${open ? "▴" : "▾"}`;
+  $("other-hh-detail").textContent = o === null || open ? `${PROFILES.length - TOP_HH.length} more, with size, income and commuters` : PROFILES[o].detail;
+  $("inc-other").textContent = o === null || open ? "" : incOf(o);
+  const name = REGIONS.find(([v]) => v === region)?.[1];
+  $("ami-note").textContent = `AMI is area median household income for ${name ?? "each tract's own region"} (LAI metro or county), not national. Tract income on the map is that tract's own median.`;
 }
+$("more-hh").addEventListener("toggle", hhLabels);
+// Mouse, Enter and Space all reach the summary as a click; cancelling it keeps the list shut while household is moot.
+$("more-hh").querySelector("summary").addEventListener("click", e => METRICS[metric].acs && e.preventDefault());
 const CHIPS = ["ht", "h", "t"]; // every other metric goes in the "Other" dropdown
 $("metrics").innerHTML =
   CHIPS.map(
@@ -79,9 +83,7 @@ $("metrics").innerHTML =
     .join("")}</select></label>`;
 $("profiles").addEventListener("change", e => {
   profile = +e.target.value;
-  // Radios and dropdown are one choice: picking one clears the other.
-  if (e.target.id === "other-hh") for (const r of $("profiles").querySelectorAll("input")) r.checked = false;
-  else $("other-hh").value = "";
+  $("more-hh").open = false;
   hhLabels();
   restyle();
   reselect();
@@ -93,7 +95,9 @@ $("metrics").addEventListener("change", e => {
   else $("other").value = "";
   $("other-name").textContent = `${$("other").value ? METRICS[metric].label : "Select other"} ▾`;
   // Tract ACS values (income, home-cost medians) are not tied to a household profile.
-  for (const r of $("profiles").querySelectorAll("input, select")) r.disabled = METRICS[metric].acs;
+  for (const r of $("profiles").querySelectorAll("input")) r.disabled = METRICS[metric].acs;
+  $("more-hh").querySelector("summary").ariaDisabled = METRICS[metric].acs;
+  if (METRICS[metric].acs) $("more-hh").open = false;
   restyle();
   if (selected) renderPanel();
 });
