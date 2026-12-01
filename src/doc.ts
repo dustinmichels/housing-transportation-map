@@ -12,13 +12,23 @@ const W = 720;
 const BOSTON_XY = [-71.0589, 42.3601];
 
 // Only the methodology page has the locator map; other doc pages share the tooltips below.
+// Not awaited: a failed data fetch must not stop the tooltips below from loading.
 const svg = document.getElementById("tracts");
-if (svg) await drawLocator(svg);
+if (svg)
+  drawLocator(svg).catch(err => {
+    console.error(err);
+    svg.replaceWith(
+      Object.assign(document.createElement("p"), { className: "note", textContent: "Locator map unavailable. Reload to try again." }),
+    );
+  });
 
 async function drawLocator(svg: Element) {
-  const all: Feature<Tract>[] = (await fetch("data/lai_tracts.geojson").then(r => r.json())).features;
+  const r = await fetch("data/lai_tracts.geojson");
+  if (!r.ok) throw new Error(`lai_tracts.geojson: HTTP ${r.status}`);
+  const all: Feature<Tract>[] = (await r.json()).features;
   const features = all.filter(f => f.properties.region === BOSTON);
-  const polys = (f: Feature<Tract>) => (f.geometry.type === "Polygon" ? [f.geometry.coordinates] : f.geometry.coordinates) as number[][][][];
+  const polys = (f: Feature<Tract>) =>
+    (f.geometry.type === "Polygon" ? [f.geometry.coordinates] : f.geometry.coordinates) as number[][][][];
 
   let x0 = Infinity,
     x1 = -Infinity,

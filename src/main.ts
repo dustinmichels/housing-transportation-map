@@ -1,6 +1,13 @@
 import { BookOpen, Car, ChartLine, ExternalLink, House, RotateCcw, X, createIcons } from "lucide";
 import * as maplibregl from "maplibre-gl";
-import type { ExpressionSpecification, FillLayerSpecification, FilterSpecification, GeoJSONSource, LayerSpecification, LineLayerSpecification } from "maplibre-gl";
+import type {
+  ExpressionSpecification,
+  FillLayerSpecification,
+  FilterSpecification,
+  GeoJSONSource,
+  LayerSpecification,
+  LineLayerSpecification,
+} from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 // The bundler can't follow maplibre's import.meta.url worker lookup; ship the worker as an asset instead.
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs" with { type: "file" };
@@ -17,10 +24,8 @@ import {
   PROFILES,
   R,
   REGIONS,
-  TO_2026,
   baseline,
   compute,
-  convert,
   deriveCosts,
   metricValue,
   townsOf,
@@ -31,15 +36,14 @@ type Shown = Feature<Place & { tracts?: number }>;
 type Slider = "inc" | "hmo" | "autos" | "vmt" | "trips";
 type State = Record<Slider, number> & {
   base: Baseline & { trips: number };
-  link: boolean;
   tripCost: number;
-  milesPerCar: number | null;
   touched?: boolean;
 };
 type MapData = Parameters<GeoJSONSource["setData"]>[0];
 
 maplibregl.setWorkerUrl(workerUrl);
-const drawIcons = (root: Element | Document) => createIcons({ icons: { BookOpen, Car, ChartLine, ExternalLink, House, RotateCcw, X }, root });
+const drawIcons = (root: Element | Document) =>
+  createIcons({ icons: { BookOpen, Car, ChartLine, ExternalLink, House, RotateCcw, X }, root });
 drawIcons(document);
 
 const COLORS = ["#f7f4e9", "#f1dfb8", "#e8c088", "#d9985f", "#c0703f", "#9c4b2a", "#6e2f1b"];
@@ -57,9 +61,6 @@ let features!: Shown[],
   hovered: string | null = null;
 let profile = 0,
   metric = "ht",
-  incF = 1,
-  yrTag = "",
-  year = "2016",
   unit = "tract"; // "tract" or "town": what the map colors
 // ?region= is a REGIONS code or "all"; anything else falls back to Boston.
 const qRegion = new URLSearchParams(location.search).get("region");
@@ -71,46 +72,25 @@ const reselect = () => {
 };
 
 // Controls act on data that loads below; keep them inert until then. Links and text stay usable.
-const controls = document.querySelectorAll<HTMLElement>("#metrics, #profiles, #year, .map-toggles");
+const controls = document.querySelectorAll<HTMLElement>("#metrics, #profiles, .map-toggles");
 for (const el of controls) el.inert = true;
 
 // ---- Sidebar menu ----
-const TOP_HH = [0, 6]; // median- and moderate-income families; the rest go in the "Other" list
 const hhOpt = (i: number) => `
   <label class="opt">
     <input type="radio" name="profile" value="${i}" ${i === profile ? "checked" : ""}>
     <span class="opt-text"><b>${PROFILES[i].name}</b><small>${PROFILES[i].detail}</small></span>
     <span class="opt-inc num" id="inc-${i}"></span>
   </label>`;
-// One radio group: the other profiles sit in a <details>, whose summary shows the choice while folded.
-$("profiles").innerHTML =
-  TOP_HH.map(hhOpt).join("") +
-  `<details id="more-hh">
-    <summary class="opt">
-      <span class="opt-text"><b id="other-hh-name"></b><small id="other-hh-detail"></small></span>
-      <span class="opt-inc num" id="inc-other"></span>
-    </summary>
-    <div class="options">${PROFILES.map((_, i) => (TOP_HH.includes(i) ? "" : hhOpt(i))).join("")}</div>
-  </details>`;
+$("profiles").innerHTML = PROFILES.map((_, i) => hhOpt(i)).join("");
 // LAI fixes each profile's income region-wide, so any tract in the region shows it.
 const incOf = (i: number) => (region === "all" ? "varies" : usd(features[0].properties.p[i][R.INC]));
 function hhLabels() {
   PROFILES.forEach((_, i) => ($(`inc-${i}`).textContent = incOf(i)));
-  const o = TOP_HH.includes(profile) ? null : profile;
-  const open = $<HTMLDetailsElement>("more-hh").open;
-  $("other-hh-name").textContent = `${o === null || open ? "Other household types" : PROFILES[o].name} ${open ? "▴" : "▾"}`;
-  $("other-hh-detail").textContent =
-    o === null || open ? `${PROFILES.length - TOP_HH.length} more, with size, income and commuters` : PROFILES[o].detail;
-  $("inc-other").textContent = o === null || open ? "" : incOf(o);
   const name = REGIONS.find(([v]) => v === region)?.[1];
   $("ami-note").textContent =
-    `AMI: median household income for ${name ?? "each tract's region"} (LAI metro or county), not national. Map income is each tract's own median.`;
+    `AMI: median household income for ${name ?? "each tract's region"} (LAI metro or county). Map income is each tract's own median.`;
 }
-$("more-hh").addEventListener("toggle", hhLabels);
-// Mouse, Enter and Space all reach the summary as a click; cancelling it keeps the list shut while household is moot.
-$("more-hh")
-  .querySelector("summary")!
-  .addEventListener("click", e => METRICS[metric].acs && e.preventDefault());
 const CHIPS = ["ht", "h", "t"]; // every other metric goes in the "Other" dropdown
 $("metrics").innerHTML =
   CHIPS.map(
@@ -126,8 +106,6 @@ $("metrics").innerHTML =
     .join("")}</select></label>`;
 $("profiles").addEventListener("change", e => {
   profile = +(e.target as HTMLInputElement).value;
-  $<HTMLDetailsElement>("more-hh").open = false;
-  hhLabels();
   restyle();
   reselect();
 });
@@ -140,15 +118,8 @@ $("metrics").addEventListener("change", e => {
   $("other-name").textContent = `${$<HTMLSelectElement>("other").value ? METRICS[metric].label : "Select other"} ▾`;
   // Tract ACS values (income, home-cost medians) are not tied to a household profile.
   for (const r of $("profiles").querySelectorAll("input")) r.disabled = !!METRICS[metric].acs;
-  $("more-hh").querySelector("summary")!.ariaDisabled = String(!!METRICS[metric].acs);
-  if (METRICS[metric].acs) $<HTMLDetailsElement>("more-hh").open = false;
   restyle();
   if (selected) renderPanel();
-});
-$("year").addEventListener("change", e => {
-  setYear((e.target as HTMLInputElement).value);
-  restyle();
-  reselect();
 });
 $("region").innerHTML = [...REGIONS, ["all", "All Massachusetts"]].map(([v, name]) => `<option value="${v}">${name}</option>`).join("");
 $<HTMLSelectElement>("region").value = String(region);
@@ -162,7 +133,7 @@ $("unit").addEventListener("change", e => {
   setHover(null);
   tip.remove();
   map.getSource<GeoJSONSource>("tracts")!.setData((unit === "town" ? townData : data) as MapData);
-  setYear(year);
+  setView();
   restyle();
 });
 
@@ -180,7 +151,8 @@ const tip = new maplibregl.Popup({ closeButton: false, closeOnClick: false, clas
 const placeName = ({ properties: p }: Shown) => `${p.town}, ${COUNTY[p.county]} Co.`;
 const tractNo = ({ properties: { geoid: g } }: Shown) => `Tract ${+g.slice(5, 9)}${g.slice(9) === "00" ? "" : "." + g.slice(9)}`;
 // Town features (townsOf) carry their tract count instead of a tract number.
-const subName = (f: Shown) => (f.properties.tracts ? `Average of ${f.properties.tracts} tract${f.properties.tracts > 1 ? "s" : ""}` : tractNo(f));
+const subName = (f: Shown) =>
+  f.properties.tracts ? `Average of ${f.properties.tracts} tract${f.properties.tracts > 1 ? "s" : ""}` : tractNo(f);
 // Metric description for tooltip and legend; town ACS values are not town medians (townsOf), so say what they are.
 const metricLong = () =>
   unit === "town" && METRICS[metric].acs
@@ -188,36 +160,27 @@ const metricLong = () =>
     : METRICS[metric].long + (unit === "town" ? " · town averages" : "");
 
 type Collection<P> = { type: "FeatureCollection"; features: Feature<P>[] };
-const [data, housing, shapes]: [Collection<Tract>, { residents: Record<string, [number, number]> }, Collection<TownShape>, unknown] =
-  await Promise.all([
-    fetch("data/lai_tracts.geojson").then(r => r.json()),
-    fetch("data/housing_2026.json").then(r => r.json()),
-    fetch("data/towns.geojson").then(r => r.json()),
-    map.once("load"),
-  ]).catch(err => {
-    $("legend").textContent = "Couldn't load map data. Reload to try again.";
-    throw err;
-  });
+const [data, shapes]: [Collection<Tract>, Collection<TownShape>, unknown] = await Promise.all([
+  fetch("data/lai_tracts.geojson").then(r => r.json()),
+  fetch("data/towns.geojson").then(r => r.json()),
+  map.once("load"),
+]).catch(err => {
+  $("legend").textContent = "Couldn't load map data. Reload to try again.";
+  throw err;
+});
 // Map source in town view; only geometry, ids and regions matter there, values come from feature state.
 const townData: Collection<Place> = { type: "FeatureCollection", features: townsOf(data.features, shapes.features) };
-// 2026: current residents' costs, growing at each tract's own ACS rate, matching LAI's own housing measure.
-// Boston region only: the factors are Boston-metro ones.
-const boston = data.features.filter(f => f.properties.region === BOSTON);
-const lai: Record<string, Feature<Tract>[]> = { 2016: data.features, 2026: convert(boston, TO_2026, housing.residents) };
-setYear("2016");
+// Per-car/per-mile costs are LAI-wide, but small regions lack some income groups (Worcester has no group 5),
+// so take them from the whole state; trip-cost medians stay regional.
+const { binCost } = deriveCosts(data.features);
+setView();
 
-// Swap in the region's tracts in LAI's dollars or estimated 2026 dollars; unit costs are re-derived from them.
-function setYear(mode: string) {
-  year = mode;
-  for (const i of $("year").querySelectorAll("input")) i.disabled = region !== BOSTON && i.value !== "2016";
-  const tracts = lai[mode].filter(f => region === "all" || f.properties.region === region);
+// Swap in the region's tracts, or their towns; trip-cost medians are re-derived from them.
+function setView() {
+  const tracts = data.features.filter(f => region === "all" || f.properties.region === region);
   features = unit === "town" ? townsOf(tracts, shapes.features) : tracts;
-  incF = mode === "2016" ? 1 : TO_2026.inc;
-  yrTag = mode === "2016" ? "" : " · est. 2026 $";
   for (const f of features) byId.set(f.properties.geoid, f);
-  // Per-car/per-mile costs are LAI-wide, but small regions lack some income groups (Worcester has no group 5),
-  // so take them from the whole view; trip-cost medians stay regional.
-  costs = { binCost: deriveCosts(lai[mode]).binCost, tripCost: deriveCosts(tracts).tripCost };
+  costs = { binCost, tripCost: deriveCosts(tracts).tripCost };
   hhLabels();
 }
 
@@ -228,8 +191,7 @@ function setRegion(r: number | "all") {
   if (r === BOSTON) url.searchParams.delete("region");
   else url.searchParams.set("region", String(r));
   history.replaceState(null, "", url);
-  if (r !== BOSTON && year !== "2016") $("year").querySelector<HTMLInputElement>("[value='2016']")!.checked = true;
-  setYear(r === BOSTON ? year : "2016");
+  setView();
   for (const id of ["fill", "edges", "side", "base"]) map.setFilter(id, regionFilter(r));
   for (const id of ["gateway-fill", "gateway-casing", "gateway"]) map.setFilter(id, gatewayFilter(r));
   map.setFilter("area", ["==", ["get", "region"], r]);
@@ -345,7 +307,9 @@ $("transit").addEventListener("change", e => setVisible(["transit-casing", "tran
 map.addSource("gateway", { type: "geojson", data: dataUrl("gateway_cities.geojson"), promoteId: "name" });
 // Gateway city names match tract `town`s, so a city belongs to the region whose tracts carry its name.
 const gatewayFilter = (r: number | "all"): FilterSpecification =>
-  r === "all" ? true : ["in", ["get", "name"], ["literal", [...new Set(data.features.filter(f => f.properties.region === r).map(f => f.properties.town))]]];
+  r === "all"
+    ? true
+    : ["in", ["get", "name"], ["literal", [...new Set(data.features.filter(f => f.properties.region === r).map(f => f.properties.town))]]];
 // Invisible until hovered; lightly tints the hovered city when zoomed out (see CITY_ZOOM).
 map.addLayer(
   {
@@ -440,7 +404,10 @@ const setCityHover = (name: string | null) => {
 };
 map.on("mousemove", "fill", e => {
   map.getCanvas().style.cursor = "pointer";
-  const city = $<HTMLInputElement>("gateway").checked && map.getZoom() < CITY_ZOOM && map.queryRenderedFeatures(e.point, { layers: ["gateway-fill"] })[0];
+  const city =
+    $<HTMLInputElement>("gateway").checked &&
+    map.getZoom() < CITY_ZOOM &&
+    map.queryRenderedFeatures(e.point, { layers: ["gateway-fill"] })[0];
   if (city) {
     setHover(null);
     setCityHover(city.properties.name);
@@ -492,9 +459,8 @@ function restyle() {
 
   const m = METRICS[metric];
   const n = breaks.length;
-  const yr = !["autos", "vmt"].includes(metric) ? yrTag : "";
   $("legend").innerHTML =
-    `<div class="legend-title">${metricLong()}${yr}</div>` +
+    `<div class="legend-title">${metricLong()}</div>` +
     `<div class="legend-bar">${COLORS.slice(0, n + 1)
       .map(c => `<i style="background:${c}"></i>`)
       .join("")}</div>` +
@@ -515,9 +481,7 @@ function select(f: Shown) {
     autos: b.autos,
     vmt: b.vmt,
     trips: row[R.TRIPS],
-    link: true,
     tripCost: row[R.TRIPS] > 0 ? row[R.CTRANSIT] / row[R.TRIPS] : costs.tripCost[profile],
-    milesPerCar: b.autos > 0 ? b.vmt / b.autos : null,
   };
   renderPanel();
 }
@@ -532,15 +496,10 @@ function close() {
 $("panel").addEventListener("input", ({ target }) => {
   const t = target as HTMLInputElement,
     s = state!,
-    k = t.id as Slider | "link";
-  if (k === "link") {
-    s.link = t.checked;
-    return;
-  }
+    k = t.id as Slider;
   s[k] = +t.value;
   s.touched = true;
-  if (k === "autos" && s.link && s.milesPerCar !== null) s.vmt = s.autos * s.milesPerCar;
-  if (k === "vmt" && s.autos > 0) s.milesPerCar = s.vmt / s.autos;
+  $("reset").hidden = false; // input only fires from sliders, so the reset button exists
   update();
 });
 $("panel").addEventListener("click", e => {
@@ -566,14 +525,14 @@ function renderPanel() {
   panel.innerHTML = `
     <header class="panel-head">
       <div><h2>${placeName(f)}</h2>
-        <div class="sub">${subName(f)}${unit === "town" ? "" : " · GEOID " + f.properties.geoid}${METRICS[metric].acs ? "" : " · " + PROFILES[profile].name}${yrTag}</div></div>
+        <div class="sub">${subName(f)} · ${f.properties.hh.toLocaleString("en-US")} households${METRICS[metric].acs ? "" : " · " + PROFILES[profile].name}</div></div>
       <button class="icon" id="close" aria-label="Close panel"><i data-lucide="x"></i></button>
     </header>
     <div id="bars"></div>
     ${
       metric === "mhi"
         ? `<div class="card"><h3><i data-lucide="house"></i> ${unit === "town" ? "Town" : "Tract"} income</h3>
-      <p class="sub">${unit === "town" ? "Household-weighted average of its tracts' median household incomes" : "Median household income"} (ACS 2012–16 5-year${yrTag ? ", scaled to 2026 by Greater Boston income growth" : ", 2016 $"}): <b class="num">${mhi !== null && mhi > 0 ? usd(mhi) : "no data"}</b></p></div>`
+      <p class="sub">${unit === "town" ? "Household-weighted average of its tracts' median household incomes" : "Median household income"} (ACS 2012–16 5-year, 2016 $): <b class="num">${mhi !== null && mhi > 0 ? usd(mhi) : "no data"}</b></p></div>`
         : ""
     }
     ${
@@ -583,7 +542,7 @@ function renderPanel() {
             own,
             all,
           ]) => `<div class="card"><h3><i data-lucide="house"></i> ${unit === "town" ? "Town" : "Tract"} housing costs, $/month</h3>
-      <p class="sub">${unit === "town" ? "Household-weighted average of its tracts' medians" : "Medians"} (ACS 2012–16 5-year${yrTag ? ", scaled to 2026 by this tract's ACS rent and owner-cost growth" : ", 2016 $"}):
+      <p class="sub">${unit === "town" ? "Household-weighted average of its tracts' medians" : "Medians"} (ACS 2012–16 5-year, 2016 $):
       rent <b class="num">${rent ? usd(rent) : "no data"}</b> · owners with a mortgage <b class="num">${own ? usd(own) : "no data"}</b> ·
       all homes <b class="num">${all ? usd(all) : "no data"}</b></p></div>`)(f.properties.med)
         : ""
@@ -601,13 +560,11 @@ function renderPanel() {
         ? `<div class="card"><h3><i data-lucide="car"></i> Travel</h3>
       ${slider("autos", "Cars per household", 0, 4, 0.05)}
       ${slider("vmt", "Miles driven per household, /yr", 0, 60000, 250)}
-      <label class="toggle"><input type="checkbox" id="link" ${s.link ? "checked" : ""} ${s.milesPerCar === null ? "disabled" : ""}>
-        Keep miles per car fixed when cars change</label>
       ${slider("trips", "Transit trips per household, /yr", 0, Math.max(1500, Math.ceil((s.trips * 2) / 100) * 100), 10)}
     </div>`
         : ""
     }
-    ${sliders ? `<button class="btn" id="reset"><i data-lucide="rotate-ccw"></i> Reset to model values</button>` : ""}
+    ${sliders ? `<button class="btn" id="reset"${s.touched ? "" : " hidden"}><i data-lucide="rotate-ccw"></i> Reset to model values</button>` : ""}
     <div id="table"></div>
     ${
       sliders
@@ -627,11 +584,10 @@ function renderPanel() {
 
 function update() {
   const s = state!,
-    r = compute(s, costs.binCost, incF);
+    r = compute(s, costs.binCost);
   const b = compute(
     { ...s, inc: s.base.inc, hmo: s.base.h / 12, autos: s.base.autos, vmt: s.base.vmt, trips: s.base.trips },
     costs.binCost,
-    incF,
   );
   const H = has("h"),
     T = has("t");
@@ -709,13 +665,22 @@ function update() {
     <div class="keys">${H ? `<span><i class="house"></i>Housing</span>` : ""}${T && H ? `<span><i class="trans"></i>Transportation</span>` : T ? `<span><i class="own"></i>Owning cars</span><span><i class="drive"></i>Driving</span><span><i class="transit"></i>Transit</span>` : ""}</div>
     <div class="sub">Share of income spent on ${what}</div></div>`;
 
-  const row = (name: string, bv: number, sv: number, f = usd) => `<tr><td>${name}</td><td class="num">${f(bv)}</td><td class="num">${f(sv)}</td>
-    <td class="num ${Math.abs(sv - bv) < 0.5 ? "" : sv > bv ? "up" : "down"}">${sv - bv >= 0 ? "+" : "−"}${f(Math.abs(sv - bv))}</td></tr>`;
+  const row = (
+    name: string,
+    bv: number,
+    sv: number,
+    f = usd,
+  ) => `<tr><td>${name}</td><td class="num">${f(bv)}</td>${
+    s.touched
+      ? `<td class="num">${f(sv)}</td>
+    <td class="num ${Math.abs(sv - bv) < 0.5 ? "" : sv > bv ? "up" : "down"}">${sv - bv >= 0 ? "+" : "−"}${f(Math.abs(sv - bv))}</td>`
+      : ""
+  }</tr>`;
   $("table").innerHTML =
     !H && !T
       ? ""
       : `<table>
-    <thead><tr><th>Per year</th><th>Model</th><th>Scenario</th><th>Change</th></tr></thead>
+    <thead><tr><th>Per year</th><th>Model</th>${s.touched ? "<th>Custom</th><th>Change</th>" : ""}</tr></thead>
     <tbody>
     ${H ? row("Housing", b.h, r.h) : ""}
     ${
@@ -723,7 +688,7 @@ function update() {
         ? row("Owning cars", b.own, r.own) +
           row("Driving", b.drive, r.drive) +
           row("Transit", b.transit, r.transit) +
-          `<tr class="sum"><td colspan="4"></td></tr>` +
+          `<tr class="sum"><td colspan="${s.touched ? 4 : 2}"></td></tr>` +
           row("Transportation (T)", b.t, r.t)
         : ""
     }

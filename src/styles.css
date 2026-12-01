@@ -146,35 +146,20 @@ h3 {
   font-size: 12px;
   color: var(--sub);
 }
-.opt:has(input:checked),
-#more-hh:not([open]):has(input:checked) > summary {
+.opt:has(input:checked) {
   background: var(--accent-soft);
   border-color: var(--accent);
 }
-.opt:has(input:checked) b,
-#more-hh:not([open]):has(input:checked) > summary b {
+.opt:has(input:checked) b {
   font-weight: 600;
 }
 .opt:has(input:focus-visible),
-#more-hh > summary:focus-visible,
 .chip:has(input:focus-visible),
 .chip:has(select:focus-visible) {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
-#more-hh > summary {
-  list-style: none;
-}
-#more-hh > summary::-webkit-details-marker {
-  display: none;
-}
-#more-hh[open] > .options {
-  margin: 4px 0 0 12px;
-  padding-left: 8px;
-  border-left: 2px solid var(--rule);
-}
-.opt:has(input:disabled),
-#more-hh:has(input:disabled) > summary {
+.opt:has(input:disabled) {
   opacity: 0.4;
   cursor: not-allowed;
 }
@@ -212,10 +197,6 @@ h3 {
   background: var(--ink);
   border-color: var(--ink);
   color: #fff;
-}
-.chip:has(input[value="2026"]) span {
-  border-style: dotted;
-  background-clip: padding-box; /* keeps the dots visible when the chip is filled */
 }
 
 .legend-title {
@@ -454,7 +435,9 @@ h3 {
   padding: 5px 9px;
   background: var(--ink);
   color: var(--panel);
-  font: 12.5px/1.4 "IBM Plex Sans", sans-serif;
+  font:
+    12.5px/1.4 "IBM Plex Sans",
+    sans-serif;
   border-radius: 3px;
   pointer-events: none;
 }
@@ -477,16 +460,6 @@ h3 {
 .changed {
   color: var(--up);
   font-weight: 600;
-}
-.toggle {
-  display: flex;
-  gap: 6px;
-  align-items: center;
-  font-size: 12.5px;
-  color: var(--sub);
-}
-.toggle input {
-  accent-color: var(--accent);
 }
 .map-toggles {
   position: absolute;

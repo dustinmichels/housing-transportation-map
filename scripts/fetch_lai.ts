@@ -9,8 +9,7 @@
  * `mhi` is the tract's ACS median household income (null where ACS suppresses it); `hh` its household count,
  * which weights tracts when the map averages them into towns.
  * `town` is the city/town (2010 county subdivision) holding the tract's internal point, from TIGERweb.
- * `rent` is the tract's renter share (0-1) and `hr` each profile's modeled renter housing cost, $/month;
- * the 2026-dollar conversion uses them to inflate renter and owner housing separately.
+ * `rent` is the tract's renter share (0-1), which weights town medians of renter and owner costs.
  * `med` is the tract's ACS 2012–16 [median gross rent, median owner costs with a mortgage, median monthly housing
  * costs of all occupied homes], $/month, null where ACS suppresses them.
  */
@@ -38,7 +37,6 @@ const FIELDS = [
   "households",
   ...HH.flatMap(n => COLS.map(c => `hh${n}_${c}`)),
   ...HH.map(n => `hh${n}_t_cost`),
-  ...HH.flatMap(n => [`hh${n}_model_h_cost_owners`, `hh${n}_model_h_cost_renters`]),
 ];
 
 type LaiAttrs = {
@@ -100,7 +98,8 @@ const get = async (url: string) => {
 /** Tract GEOID -> MEDIANS values; suppressed cells (empty or ".") -> null. */
 async function medians() {
   const tract = new Map<string, string>(); // LOGRECNO -> GEOID, summary level 140 rows only
-  for (const m of (await (await get(`${SF}/g20165ma.csv`)).text()).matchAll(/^ACSSF,MA,140,00,(\d{7}),.*14000US(\d{11})/gm)) tract.set(m[1], m[2]);
+  for (const m of (await (await get(`${SF}/g20165ma.csv`)).text()).matchAll(/^ACSSF,MA,140,00,(\d{7}),.*14000US(\d{11})/gm))
+    tract.set(m[1], m[2]);
   const out = new Map<string, (number | null)[]>([...tract.values()].map(g => [g, []]));
   for (const [seq, col] of MEDIANS) {
     const zip = `${tmpdir()}/20165ma${seq}000.zip`;
@@ -149,13 +148,6 @@ for (const f of feats) {
   }
   if (rows.length < 8 || !f.geometry) continue; // unpopulated tracts (water, parks) have no estimates
   if (!a.households) throw new Error(`${a.GEOID}: no households`);
-  const r = a.pct_renters / 100;
-  const hr = HH.map(n => num(`hh${n}_model_h_cost_renters`));
-  // Combined H is exactly the renter-share-weighted mean of renter and owner H; the 2026 conversion relies on it.
-  for (const n of HH) {
-    const h = r * hr[n - 1] + (1 - r) * num(`hh${n}_model_h_cost_owners`);
-    if (Math.abs(h - num(`hh${n}_model_h_cost`)) >= 1) throw new Error(`H != renter/owner mix: ${a.GEOID} hh${n}`);
-  }
   out.push({
     type: "Feature",
     geometry: f.geometry,
@@ -166,8 +158,7 @@ for (const f of feats) {
       town: town.get(a.GEOID) ?? null,
       mhi: a.median_hh_income,
       hh: a.households,
-      rent: round4(r),
-      hr: hr.map(round4),
+      rent: round4(a.pct_renters / 100),
       med: med.get(a.GEOID) ?? [null, null, null],
       p: rows,
     },

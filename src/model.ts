@@ -2,7 +2,7 @@
 import type { Feature, TownShape, Tract } from "../scripts/lib.ts";
 
 /** Properties shared by tract and town features: what the map and cost model read. */
-export type Place = Omit<Tract, "hh" | "rent" | "hr">;
+export type Place = Omit<Tract, "rent">;
 export type BinCost = Record<string, { auto: number; mile: number }>;
 type Metric = { label: string; long: string; fmt: (v: number) => string; show: string[]; acs?: boolean; med?: number };
 
@@ -36,7 +36,7 @@ export const COUNTY: Record<string, string> = {
 };
 
 // LAI regions (tract `region`, LAI's area_stfid: CBSA code, or county code for Nantucket), in menu order.
-// Household profile incomes are set per region. Only Boston has 2026 factors (TO_2026, fetch_housing.ts).
+// Household profile incomes are set per region.
 export const BOSTON = 14460;
 export const REGIONS: [number, string][] = [
   [BOSTON, "Greater Boston"],
@@ -149,6 +149,7 @@ export function townsOf(tracts: Feature<Tract>[], shapes: Feature<TownShape>[]) 
         county,
         region,
         tracts: ts.length,
+        hh: ts.reduce((a, f) => a + f.properties.hh, 0),
         mhi: withMhi.length ? mean(f => f.properties.mhi!, withMhi) : null,
         // Each median weighted by the households it describes: renters, owners, all.
         med: ([f => f.properties.rent, f => 1 - f.properties.rent, () => 1] satisfies ((f: Feature<Tract>) => number)[]).map((w, j) => {
@@ -188,69 +189,13 @@ export function deriveCosts(features: Feature<Place>[]) {
 }
 
 // T = cars × $/car + miles × $/mile + trips × $/trip.
-// incF: dollars per LAI dollar of income, so the car-cost group is chosen on LAI-dollar income.
 type Sliders = { inc: number; hmo: number; autos: number; vmt: number; trips: number; tripCost: number };
 export type Costs = { c: BinCost[string]; own: number; drive: number; transit: number; h: number; t: number; inc: number };
-export function compute(s: Sliders, binCost: BinCost, incF = 1): Costs {
-  const c = binCost[binOf(s.inc / incF)];
+export function compute(s: Sliders, binCost: BinCost): Costs {
+  const c = binCost[binOf(s.inc)];
   const own = s.autos * c.auto,
     drive = s.vmt * c.mile,
     transit = s.trips * s.tripCost;
   const h = s.hmo * 12;
   return { c, own, drive, transit, h, t: own + drive + transit, inc: s.inc };
-}
-
-// Estimated 2026 prices relative to LAI's dollars. Sources and arithmetic: methodology.html#y2026.
-export const TO_2026 = {
-  inc: 1.569, // ACS metro median household income, 2012-16 5-yr -> 2025 1-yr, × Boston CPI-U 2025 -> 2026
-  rent: 1.807, // ACS metro median gross rent, same years, × Boston CPI rent of primary residence
-  own: 1.451, // ACS metro median owner costs for homes with a mortgage (LAI's owner input), same years, × Boston CPI-U
-  vehicle: 1.243, // CPI new and used motor vehicles, 2016 -> 2026
-  finance: 2.223, // vehicle factor × 60-month new-car loan rate, 4.14% -> 7.40%
-  insurance: 1.795, // CPI motor vehicle insurance, 2016 -> 2026
-  gas: 3.817, // EIA New England regular gasoline, $/gallon, Jan-Oct 2026
-  maint: 1.716, // CPI motor vehicle maintenance and repair, 2014 -> 2026
-  fare: 1.071, // NTD Boston-area fares per unlinked trip, 2015 -> 2025
-};
-
-// LAI methodology Table 13, per car per year by car-cost group: service flow (depreciation), finance, fixed ownership.
-const CAR = [
-  [2396, 73, 657.3],
-  [2478, 133, 732],
-  [2586, 182, 755.6],
-  [2727, 211, 758.6],
-  [3139, 201, 836.6],
-];
-const MPG = 21.6,
-  LAI_GAS = 3.745; // LAI's per-mile fuel cost: 2014 Boston-region gas price ÷ national mpg
-
-// Tracts with every dollar value restated by factors f; cars, miles and trips are unchanged.
-// k (optional, from fetch_housing.ts): geoid -> [renter, owner] multipliers on f.rent and f.own for that tract.
-export function convert(features: Feature<Tract>[], f: typeof TO_2026, k: Record<string, [number, number]> = {}) {
-  const car = CAR.map(([sf, fin, fix]) => (sf * f.vehicle + fin * f.finance + fix * f.insurance) / (sf + fin + fix));
-  return features.map(({ type, geometry, properties: p }) => {
-    const [kr, ko] = k[p.geoid] ?? [1, 1];
-    return {
-      type,
-      geometry,
-      properties: {
-        ...p,
-        mhi: p.mhi && p.mhi * f.inc,
-        // shortcut: the all-homes median grows by the renter-share mix of the rent and owner factors, not its own
-        // ACS growth; fetch its 2020–24 tract change in fetch_housing.ts if that gap matters.
-        med: p.med.map((v, j) => v && v * [f.rent * kr, f.own * ko, p.rent * f.rent * kr + (1 - p.rent) * f.own * ko][j]),
-        p: p.p.map((row, i) => {
-          const r = row.slice(),
-            renter = p.rent * p.hr[i]; // LAI's H = renter share × renter H + owner share × owner H
-          r[R.INC] *= f.inc;
-          r[R.HMO] = renter * f.rent * kr + (row[R.HMO] - renter) * f.own * ko;
-          r[R.CAUTO] *= car[row[R.BIN] - 1];
-          // Per mile = fuel + upkeep: reprice fuel at the new gas price, inflate the rest.
-          if (row[R.VMT] > 0) r[R.CVMT] = row[R.VMT] * (f.gas / MPG + (row[R.CVMT] / row[R.VMT] - LAI_GAS / MPG) * f.maint);
-          r[R.CTRANSIT] *= f.fare;
-          return r;
-        }),
-      },
-    };
-  });
 }
