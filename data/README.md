@@ -5,7 +5,7 @@ The map has two views, and each one uses a different dataset:
 | View | Page | Dataset | Data years | Map unit |
 |---|---|---|---|---|
 | LAI | `index.html` | HUD/DOT Location Affordability Index v3 | 2012–16 ACS, 2016 dollars | 2010 census tracts, or towns averaged from them |
-| CNT H+T | `cnt.html` | CNT Housing + Transportation (H+T®) Affordability Index, 2025 release | 2022 ACS, 2022 dollars | 2020 census tracts or census places |
+| CNT H+T | `index.html?data=cnt` | CNT Housing + Transportation (H+T®) Affordability Index, 2025 release | 2022 ACS, 2022 dollars | 2020 census tracts or census places |
 
 The LAI view's sources and model are documented step by step in [`methodology.html`](../methodology.html). This file covers the CNT data in detail and lists where every other file in this folder comes from.
 

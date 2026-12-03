@@ -539,7 +539,9 @@ h3 {
   border-radius: calc(var(--radius) - 2px);
   color: var(--ink, inherit);
   cursor: pointer;
-  transition: background 0.15s, color 0.15s;
+  transition:
+    background 0.15s,
+    color 0.15s;
 }
 .seg span:hover {
   background: #0000000d;
@@ -647,4 +649,10 @@ tr.sum td {
     width: auto;
     border-left: 0;
   }
+}
+.btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+  background: #fff;
+  color: inherit;
 }

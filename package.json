@@ -3,21 +3,25 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "bun server.ts",
-    "start": "NODE_ENV=production bun server.ts",
-    "build": "rm -rf dist && bun build ./index.html ./methodology.html --outdir dist --minify && cp dist/index.html dist/cnt.html && mkdir -p dist/data && cp data/*.geojson dist/data/",
+    "dev": "bunx --bun vite",
+    "build": "bunx --bun vite build && mkdir -p dist/data && cp data/*.geojson dist/data/",
     "data": "bun scripts/fetch_lai.ts && bun scripts/fetch_area.ts && bun scripts/fetch_towns.ts && bun scripts/fetch_transit.ts && bun scripts/fetch_cnt.ts",
-    "check": "tsc",
+    "check": "vue-tsc",
     "test": "bun test",
-    "fmt": "oxfmt . '!data/**' '!*.html'"
+    "fmt": "oxfmt . '!data/**' '!*.html'",
+    "preview": "bunx --bun vite preview"
   },
   "dependencies": {
     "lucide": "^1.84.0",
-    "maplibre-gl": "^6.20.0"
+    "maplibre-gl": "^6.20.0",
+    "vue": "^3.5.47"
   },
   "devDependencies": {
     "@types/bun": "^1.4.5",
+    "@vitejs/plugin-vue": "^6.1.1",
     "oxfmt": "^0.81.0",
-    "typescript": "^7.0.2"
+    "typescript": "^6.0.3",
+    "vite": "^8.4.1",
+    "vue-tsc": "^3.3.14"
   }
 }

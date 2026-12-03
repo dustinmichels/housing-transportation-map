@@ -1,3 +1,9 @@
 [build]
 command = "bun run build"
 publish = "dist"
+
+# The CNT view used to have its own page; it is now ?data=cnt.
+[[redirects]]
+from = "/cnt.html"
+to = "/?data=cnt"
+status = 301

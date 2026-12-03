@@ -4,7 +4,7 @@ import type { Feature, TownShape, Tract } from "../scripts/lib.ts";
 /** Properties shared by tract and town features: what the map and cost model read. */
 export type Place = Omit<Tract, "rent">;
 export type BinCost = Record<string, { auto: number; mile: number }>;
-type Metric = { label: string; long: string; fmt: (v: number) => string; show: string[]; acs?: boolean; med?: number };
+type Metric = { label: string; long: string; fmt: (v: number) => string; show: string[]; area?: boolean; med?: number };
 
 // LAI v3 household profiles hh1..hh8 (HUD/DOT Location Affordability Index v3 documentation).
 export const PROFILES = [
@@ -55,7 +55,7 @@ export const R = { INC: 0, HMO: 1, AUTOS: 2, VMT: 3, TRIPS: 4, CAUTO: 5, CVMT: 6
 
 // show: which detail-panel parts each metric needs: inc(ome), h(ousing), t(ransportation), pct (share of income).
 // Income stays with T metrics because it sets the per-car and per-mile cost bins.
-// acs: a tract value, the same for every household (ACS, or LODES for jobs and retail). med: index into the tract's `med` (fetch_lai.ts).
+// area: a tract value, the same for every household (ACS, or LODES for jobs and retail). med: index into the tract's `med` (fetch_lai.ts).
 const kusd = (v: number) => (v / 1000).toFixed(2) + "k"; // legend titles say $/month; "$" makes ticks overlap
 export const METRICS: Record<string, Metric> = {
   ht: { label: "H+T", long: "Housing + transportation, % of income", fmt: v => v.toFixed(0) + "%", show: ["inc", "h", "t", "pct"] },
@@ -66,17 +66,17 @@ export const METRICS: Record<string, Metric> = {
     long: "Median household income (ACS 2012–16 5-year; same for every household type)",
     fmt: v => "$" + Math.round(v / 1000) + "k",
     show: [],
-    acs: true,
+    area: true,
   },
   autos: { label: "Cars", long: "Cars per household", fmt: v => v.toFixed(2), show: ["inc", "t"] },
   vmt: { label: "Miles driven", long: "Miles driven per household, per year", fmt: v => (v / 1000).toFixed(1) + "k", show: ["inc", "t"] },
-  medRent: { label: "Median rent", long: "Median gross rent, $/month (ACS 2012–16 5-year)", fmt: kusd, show: [], acs: true, med: 0 },
+  medRent: { label: "Median rent", long: "Median gross rent, $/month (ACS 2012–16 5-year)", fmt: kusd, show: [], area: true, med: 0 },
   medOwn: {
     label: "Median owner cost (with mortgage)",
     long: "Median monthly owner costs, homes with a mortgage, $/month (ACS 2012–16 5-year)",
     fmt: kusd,
     show: [],
-    acs: true,
+    area: true,
     med: 1,
   },
   medAll: {
@@ -84,7 +84,7 @@ export const METRICS: Record<string, Metric> = {
     long: "Median monthly housing costs, renters and owners, $/month (ACS 2012–16 5-year)",
     fmt: kusd,
     show: [],
-    acs: true,
+    area: true,
     med: 2,
   },
   jobs: {
@@ -92,14 +92,14 @@ export const METRICS: Record<string, Metric> = {
     long: "Job access index: jobs nearby, closer ones counting more (LAI, from LODES 2014; same for every household type)",
     fmt: v => Math.round(v / 1000) + "k",
     show: [],
-    acs: true,
+    area: true,
   },
   retail: {
     label: "Retail access",
     long: "Retail access index: retail jobs nearby, closer ones counting more (LAI, from LODES 2014; same for every household type)",
     fmt: v => (v / 1000).toFixed(1) + "k",
     show: [],
-    acs: true,
+    area: true,
   },
 };
 
@@ -150,38 +150,40 @@ export function metricValue(props: Place, i: number, key: string): number | null
 // A town holding no tract (TownShape.tract) shows its host tract's values, with `tracts` 0 and `shares` its GEOID.
 export function townsOf(tracts: Feature<Tract>[], shapes: Feature<TownShape>[]) {
   const byTown = Map.groupBy(tracts, f => f.properties.town);
-  return shapes.flatMap<Feature<Place & { tracts: number; shares?: string }>>(({ geometry, properties: { name, county, region, tract } }) => {
-    const host = tract && tracts.find(f => f.properties.geoid === tract);
-    const ts = host ? [host] : byTown.get(name);
-    if (!ts) return [];
-    const mean = (val: (f: Feature<Tract>) => number, fs = ts) =>
-      fs.reduce((a, f) => a + f.properties.hh * val(f), 0) / fs.reduce((a, f) => a + f.properties.hh, 0);
-    const withMhi = ts.filter(f => (f.properties.mhi ?? 0) > 0);
-    return {
-      type: "Feature",
-      geometry,
-      properties: {
-        geoid: name,
-        town: name,
-        county,
-        region,
-        tracts: host ? 0 : ts.length,
-        ...(host && { shares: host.properties.geoid }),
-        hh: ts.reduce((a, f) => a + f.properties.hh, 0),
-        mhi: withMhi.length ? mean(f => f.properties.mhi!, withMhi) : null,
-        jobs: mean(f => f.properties.jobs),
-        retail: mean(f => f.properties.retail),
-        // Each median weighted by the households it describes: renters, owners, all.
-        med: ([f => f.properties.rent, f => 1 - f.properties.rent, () => 1] satisfies ((f: Feature<Tract>) => number)[]).map((w, j) => {
-          const fs = ts.filter(f => (f.properties.med[j] ?? 0) > 0);
-          const sum = (val: (f: Feature<Tract>) => number) => fs.reduce((a, f) => a + f.properties.hh * w(f) * val(f), 0);
-          const n = sum(() => 1);
-          return n > 0 ? sum(f => f.properties.med[j]!) / n : null;
-        }),
-        p: ts[0].properties.p.map((row, i) => row.map((v, c) => (c === R.BIN ? v : mean(f => f.properties.p[i][c])))),
-      },
-    };
-  });
+  return shapes.flatMap<Feature<Place & { tracts: number; shares?: string }>>(
+    ({ geometry, properties: { name, county, region, tract } }) => {
+      const host = tract && tracts.find(f => f.properties.geoid === tract);
+      const ts = host ? [host] : byTown.get(name);
+      if (!ts) return [];
+      const mean = (val: (f: Feature<Tract>) => number, fs = ts) =>
+        fs.reduce((a, f) => a + f.properties.hh * val(f), 0) / fs.reduce((a, f) => a + f.properties.hh, 0);
+      const withMhi = ts.filter(f => (f.properties.mhi ?? 0) > 0);
+      return {
+        type: "Feature",
+        geometry,
+        properties: {
+          geoid: name,
+          town: name,
+          county,
+          region,
+          tracts: host ? 0 : ts.length,
+          ...(host && { shares: host.properties.geoid }),
+          hh: ts.reduce((a, f) => a + f.properties.hh, 0),
+          mhi: withMhi.length ? mean(f => f.properties.mhi!, withMhi) : null,
+          jobs: mean(f => f.properties.jobs),
+          retail: mean(f => f.properties.retail),
+          // Each median weighted by the households it describes: renters, owners, all.
+          med: ([f => f.properties.rent, f => 1 - f.properties.rent, () => 1] satisfies ((f: Feature<Tract>) => number)[]).map((w, j) => {
+            const fs = ts.filter(f => (f.properties.med[j] ?? 0) > 0);
+            const sum = (val: (f: Feature<Tract>) => number) => fs.reduce((a, f) => a + f.properties.hh * w(f) * val(f), 0);
+            const n = sum(() => 1);
+            return n > 0 ? sum(f => f.properties.med[j]!) / n : null;
+          }),
+          p: ts[0].properties.p.map((row, i) => row.map((v, c) => (c === R.BIN ? v : mean(f => f.properties.p[i][c])))),
+        },
+      };
+    },
+  );
 }
 
 // Per-car and per-mile costs are set by LAI's income bin (constant across tracts); read them from the data.
