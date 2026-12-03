@@ -2,7 +2,6 @@
 import { readdirSync } from "node:fs";
 import index from "./index.html";
 import methodology from "./methodology.html";
-import cnt from "./cnt.html";
 
 const DATA = `${import.meta.dir}/data`;
 
@@ -11,7 +10,7 @@ const server = Bun.serve({
   routes: {
     "/": index,
     "/methodology.html": methodology,
-    "/cnt.html": cnt,
+    "/cnt.html": index, // same page; app.ts picks the CNT view from the path
     // Same files `bun run build` copies to dist/data/.
     ...Object.fromEntries(readdirSync(DATA).map(f => [`/data/${f}`, () => new Response(Bun.file(`${DATA}/${f}`))])),
   },
