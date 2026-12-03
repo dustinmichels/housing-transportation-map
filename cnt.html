@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Massachusetts housing + transportation costs: CNT H+T Index</title>
+    <link rel="icon" type="image/svg+xml" href="./src/favicon.svg" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link
+      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="./src/styles.css" />
+  </head>
+  <body>
+    <div class="app">
+      <nav class="sidebar" aria-label="Map controls">
+        <nav class="seg tabs" aria-label="Data source">
+          <a href="./"><span>LAI 2016</span></a>
+          <a href="cnt.html" aria-current="page"><span>CNT H+T 2022</span></a>
+        </nav>
+        <header class="brand">
+          <h1>Housing + Transportation</h1>
+          <p class="sub">Costs across Massachusetts tracts and places, from CNT's H+T Index</p>
+        </header>
+
+        <section>
+          <h2 class="step"><span>1</span>Color map by</h2>
+          <div id="metrics" class="chips" role="radiogroup" aria-label="Map metric"></div>
+        </section>
+
+        <section>
+          <h2 class="step"><span>2</span>Household</h2>
+          <div id="profiles" class="options" role="radiogroup" aria-label="Household profile"></div>
+          <p class="note">AMI: median household income of the area's metro area (CBSA).</p>
+        </section>
+
+        <footer class="source">
+          Data: Center for Neighborhood Technology
+          <a href="https://htaindex.cnt.org/" target="_blank" rel="noopener"
+            >Housing and Transportation (H+T®) Affordability Index <i data-lucide="external-link"></i
+          ></a>
+          (2022 ACS; 2020 tracts and census places). Census places cover cities and villages, not most
+          towns. Modeled costs for standard households, not actual residents. The Center for
+          Neighborhood Technology bears no responsibility for the analyses or interpretations of the data presented here.
+        </footer>
+      </nav>
+
+      <main id="map" aria-label="Map of census areas">
+        <div class="map-toggles">
+          <label class="toggle map-toggle"
+            >Region
+            <select id="region" autocomplete="off"></select
+          ></label>
+          <div id="unit" class="seg" role="radiogroup" aria-label="Map areas">
+            <label><input type="radio" name="unit" value="tracts" checked autocomplete="off" /><span>Tracts</span></label>
+            <label><input type="radio" name="unit" value="places" autocomplete="off" /><span>Places</span></label>
+          </div>
+          <label class="toggle map-toggle"><input type="checkbox" id="roads" autocomplete="off" /> Roads and rail</label>
+          <label class="toggle map-toggle"><input type="checkbox" id="transit" autocomplete="off" /> MBTA lines</label>
+          <label class="toggle map-toggle"><input type="checkbox" id="gateway" autocomplete="off" /> Gateway Cities</label>
+        </div>
+        <div id="legend" class="legend">Loading map data…</div>
+      </main>
+
+      <aside id="panel" hidden aria-live="polite"></aside>
+    </div>
+    <script type="module" src="./src/cnt.ts"></script>
+  </body>
+</html>

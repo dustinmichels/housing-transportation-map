@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Massachusetts housing + transportation costs: what-if explorer</title>
+    <title>Massachusetts housing + transportation costs: LAI 2016</title>
     <link rel="icon" type="image/svg+xml" href="./src/favicon.svg" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link
@@ -15,11 +15,13 @@
   <body>
     <div class="app">
       <nav class="sidebar" aria-label="Map controls">
+        <nav class="seg tabs" aria-label="Data source">
+          <a href="./" aria-current="page"><span>LAI 2016</span></a>
+          <a href="cnt.html"><span>CNT H+T 2022</span></a>
+        </nav>
         <header class="brand">
           <h1>Housing + Transportation</h1>
-          <p class="sub">
-            Costs across Massachusetts, by region, based on HUD/DOT Location Affordability Index
-          </p>
+          <p class="sub">Costs across Massachusetts, by region, based on HUD/DOT Location Affordability Index (March 2019)</p>
         </header>
 
         <section>

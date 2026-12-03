@@ -29,6 +29,30 @@ export type Tract = {
 /** data/towns.geojson properties, written by fetch_towns.ts. `tract`: for a town holding no tract's internal point,
  * the tract holding the town's own internal point, whose values the town shows. */
 export type TownShape = { name: string; county: string; region: number | null; tract?: string };
+/** data/cnt_{tracts,places}.geojson properties, written by fetch_cnt.ts. `name`: town holding the area's
+ * internal point, or the place's name. Arrays: [regional typical, regional moderate,
+ * national typical] household. ht/h/t: % of income; tcost: $/year; vmt: miles/year; transit: % of commuters;
+ * hcost: CNT's tenure-weighted mix of smoc and rent; hcost/rent/smoc: $/month; smoc: owners with a mortgage;
+ * co2: tonnes/year/household; compact/jobs: CNT 0-10 scores (national percentile / 10). */
+export type CntArea = {
+  geoid: string;
+  region: string | null;
+  name: string | null;
+  hh: number;
+  ht: (number | null)[];
+  h: (number | null)[];
+  t: (number | null)[];
+  tcost: (number | null)[];
+  autos: (number | null)[];
+  vmt: (number | null)[];
+  transit: (number | null)[];
+  hcost: number | null;
+  rent: number | null;
+  smoc: number | null;
+  co2: number | null;
+  compact: number | null;
+  jobs: number | null;
+};
 
 /** Whether point (x, y) lies in a Polygon or MultiPolygon. */
 export function inside(x: number, y: number, geom: Geometry) {

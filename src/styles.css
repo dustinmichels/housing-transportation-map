@@ -314,6 +314,10 @@ h3 {
   border-radius: var(--radius);
   box-shadow: var(--shadow);
 }
+/* CNT panel: longer household labels */
+.bars.wide .bar-row {
+  grid-template-columns: 64px 1fr 40px;
+}
 .bar-row {
   display: grid;
   grid-template-columns: 52px 1fr 40px;
@@ -547,6 +551,19 @@ h3 {
 .seg input:focus-visible + span {
   outline: 2px solid var(--accent);
   outline-offset: 1px;
+}
+.tabs {
+  margin: -4px 0 -4px;
+}
+.tabs a {
+  flex: 1;
+  text-align: center;
+  text-decoration: none;
+  font-size: 12.5px;
+}
+.tabs [aria-current] span {
+  background: var(--accent);
+  color: #fff;
 }
 .chip,
 .opt {

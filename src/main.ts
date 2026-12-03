@@ -59,12 +59,24 @@ let features!: Shown[],
   selected: Shown | null = null,
   state: State | null = null,
   hovered: string | null = null;
+// ?metric= and ?region= keep the view on reload and across the data-source tabs; unknown values fall back to the defaults.
+const query = new URLSearchParams(location.search);
+const qMetric = query.get("metric") ?? "";
+const qRegion = query.get("region");
 let profile = 0,
-  metric = "ht",
+  metric = Object.hasOwn(METRICS, qMetric) ? qMetric : "ht",
   unit = "tract"; // "tract" or "town": what the map colors
-// ?region= is a REGIONS code or "all"; anything else falls back to Boston.
-const qRegion = new URLSearchParams(location.search).get("region");
+// ?region= is a REGIONS code or "all".
 let region: number | "all" = qRegion === "all" ? "all" : (REGIONS.find(([v]) => String(v) === qRegion)?.[0] ?? BOSTON);
+function setParam(k: string, v: string | null) {
+  const url = new URL(location.href);
+  if (v === null) url.searchParams.delete(k);
+  else url.searchParams.set(k, v);
+  history.replaceState(null, "", url);
+}
+setParam("metric", metric === "ht" ? null : metric);
+setParam("region", region === BOSTON ? null : String(region));
+for (const a of document.querySelectorAll<HTMLAnchorElement>(".tabs a")) a.addEventListener("click", () => (a.search = location.search));
 const byId = new Map<string, Shown>();
 // Re-open the panel on the current view's copy of the selected tract.
 const reselect = () => {
@@ -108,15 +120,22 @@ $("profiles").addEventListener("change", e => {
   restyle();
   reselect();
 });
-$("metrics").addEventListener("change", e => {
-  const t = e.target as HTMLInputElement | HTMLSelectElement;
-  metric = t.value;
-  // Chips and dropdown are one choice: picking one clears the other.
-  if (t.id === "other") for (const r of $("metrics").querySelectorAll("input")) r.checked = false;
-  else $<HTMLSelectElement>("other").value = "";
+// Sync the "Other" label and household radios with `metric`.
+function showMetric() {
   $("other-name").textContent = `${$<HTMLSelectElement>("other").value ? METRICS[metric].label : "Select other"} ▾`;
   // Tract ACS values (income, home-cost medians) are not tied to a household profile.
   for (const r of $("profiles").querySelectorAll("input")) r.disabled = !!METRICS[metric].acs;
+}
+if (!CHIPS.includes(metric)) $<HTMLSelectElement>("other").value = metric;
+showMetric();
+$("metrics").addEventListener("change", e => {
+  const t = e.target as HTMLInputElement | HTMLSelectElement;
+  metric = t.value;
+  setParam("metric", metric === "ht" ? null : metric);
+  // Chips and dropdown are one choice: picking one clears the other.
+  if (t.id === "other") for (const r of $("metrics").querySelectorAll("input")) r.checked = false;
+  else $<HTMLSelectElement>("other").value = "";
+  showMetric();
   restyle();
   if (selected) renderPanel();
 });
@@ -190,10 +209,7 @@ function setView() {
 const regionFilter = (r: number | "all"): FilterSpecification => (r === "all" ? true : ["==", ["get", "region"], r]);
 function setRegion(r: number | "all") {
   region = r;
-  const url = new URL(location.href);
-  if (r === BOSTON) url.searchParams.delete("region");
-  else url.searchParams.set("region", String(r));
-  history.replaceState(null, "", url);
+  setParam("region", r === BOSTON ? null : String(r));
   setView();
   for (const id of ["fill", "edges", "side", "base"]) map.setFilter(id, regionFilter(r));
   for (const id of ["gateway-fill", "gateway-casing", "gateway"]) map.setFilter(id, gatewayFilter(r));
