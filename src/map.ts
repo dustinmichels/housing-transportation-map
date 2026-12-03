@@ -47,6 +47,19 @@ export function boundsOf(fs: Feature[]) {
   return b;
 }
 
+/** Keep the view near `fs`: pan limited to their extent plus a margin, zoom out at most 1.5 levels past their fit. */
+export function keepNear(map: maplibregl.Map, fs: Feature[]) {
+  // Margin must cover the zoom-out: bounds 3x the extent ≈ 2^1.58, so maxBounds doesn't clamp before minZoom does.
+  const bounds = boundsOf(fs);
+  map.fitBounds(bounds, { padding: 24, duration: 0 });
+  const [w, s, e, n] = bounds.toArray().flat();
+  map.setMaxBounds([
+    [w - (e - w), s - (n - s)],
+    [e + (e - w), n + (n - s)],
+  ]);
+  map.setMinZoom(map.getZoom() - 1.5);
+}
+
 /** First symbol layer: area layers go under it so place names stay readable. */
 export const beforeLabels = (map: maplibregl.Map) => map.getStyle().layers.find(l => l.type === "symbol")?.id;
 

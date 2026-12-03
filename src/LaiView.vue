@@ -6,7 +6,7 @@ import type * as maplibregl from "maplibre-gl";
 import { computed, ref, watch, watchEffect } from "vue";
 import Icon from "./Icon.vue";
 import { loaded } from "./lai.ts";
-import { beforeLabels, boundsOf, tractNo, useAreas, usd } from "./map.ts";
+import { beforeLabels, keepNear, tractNo, useAreas, usd } from "./map.ts";
 import {
   type Baseline,
   COUNTY,
@@ -60,16 +60,7 @@ const subName = (p: Shown) =>
       ? `Average of ${p.tracts} tract${p.tracts > 1 ? "s" : ""}`
       : tractNo(p.geoid);
 
-// Keep the view near the state: pan limited to the data extent plus a margin, zoom out at most 1.5 levels past the fit.
-// Margin must cover the zoom-out: bounds 3x the extent ≈ 2^1.58, so maxBounds doesn't clamp before minZoom does.
-const bounds = boundsOf(tracts.features);
-map.fitBounds(bounds, { padding: 24, duration: 0 });
-const [w, s, e, n] = bounds.toArray().flat();
-map.setMaxBounds([
-  [w - (e - w), s - (n - s)],
-  [e + (e - w), n + (n - s)],
-]);
-map.setMinZoom(map.getZoom() - 1.5);
+keepNear(map, tracts.features);
 
 const { selected } = useAreas<Shown>(map, {
   data: () => (isTown.value ? towns : tracts),

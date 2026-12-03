@@ -7,7 +7,7 @@ import { computed, shallowRef, watch } from "vue";
 import type { CntArea } from "../scripts/lib.ts";
 import { type Key, METRICS, PROFILES, REGIONS, load, loaded } from "./cnt.ts";
 import Icon from "./Icon.vue";
-import { tractNo, useAreas, usd } from "./map.ts";
+import { keepNear, tractNo, useAreas, usd } from "./map.ts";
 import { COUNTY } from "./model.ts";
 import { current, ui } from "./state.ts";
 
@@ -46,6 +46,8 @@ function describe(p: CntArea): [string, string] {
   if (isPlace.value) return [p.name ?? "", "Census place"];
   return [`${p.name}, ${COUNTY[p.geoid.slice(2, 5)]} Co.`, tractNo(p.geoid)];
 }
+
+keepNear(map, tracts.features);
 
 const { selected } = useAreas<CntArea>(map, {
   data: () => (isPlace.value ? places.value! : tracts),
