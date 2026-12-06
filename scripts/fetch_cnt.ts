@@ -19,7 +19,14 @@ const UNITS = [
 const HHS = ["ami", "80ami", "nmi"];
 // Output field -> CSV column; per-household ones take the HHS suffixes.
 const PER_HH = { ht: "ht", h: "h", t: "t", tcost: "t_cost", autos: "autos_per_hh", vmt: "vmt_per_hh", transit: "pct_transit_commuters" };
-const SINGLE = { hcost: "h_cost", rent: "median_gross_rent", smoc: "median_smoc", co2: "co2_per_hh_local", compact: "compact_ndx", jobs: "emp_ovrll_ndx" };
+const SINGLE = {
+  hcost: "h_cost",
+  rent: "median_gross_rent",
+  smoc: "median_smoc",
+  co2: "co2_per_hh_local",
+  compact: "compact_ndx",
+  jobs: "emp_ovrll_ndx",
+};
 
 // CNT quotes text cells, and wraps the GEOID in extra quotes ("""250092103023"""); no cell holds a real quote.
 const cells = (line: string) => [...line.matchAll(/(?:^|,)("(?:[^"]|"")*"|[^,]*)/g)].map(m => m[1].replaceAll('"', ""));
@@ -63,7 +70,10 @@ for (const { unit, what, layers } of UNITS) {
         region: r.cbsa || null,
         name: r.name ?? towns.find(t => inside(+a.INTPTLON, +a.INTPTLAT, t.geometry))?.properties.name ?? null,
         hh: +r.households,
-        ...(Object.fromEntries(Object.entries(PER_HH).map(([k, c]) => [k, HHS.map(h => num(r[`${c}_${h}`]))])) as Pick<CntArea, keyof typeof PER_HH>),
+        ...(Object.fromEntries(Object.entries(PER_HH).map(([k, c]) => [k, HHS.map(h => num(r[`${c}_${h}`]))])) as Pick<
+          CntArea,
+          keyof typeof PER_HH
+        >),
         ...(Object.fromEntries(Object.entries(SINGLE).map(([k, c]) => [k, num(r[c])])) as Pick<CntArea, keyof typeof SINGLE>),
       },
     });

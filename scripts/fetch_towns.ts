@@ -50,7 +50,12 @@ const src = await arcgis<{ BASENAME: string; INTPTLAT: string; INTPTLON: string 
 const tracts: Feature<Tract>[] = (await Bun.file(DATA("lai_tracts.geojson")).json()).features;
 const placeOf = new Map(tracts.map(({ properties: p }) => [p.town, { county: p.county, region: p.region }]));
 // "Braintree Town" etc. are city-form towns' legal names; people say "Braintree".
-const all = src.map(({ properties: p, geometry }) => ({ name: p.BASENAME.replace(/ Town$/, ""), x: +p.INTPTLON, y: +p.INTPTLAT, geometry }));
+const all = src.map(({ properties: p, geometry }) => ({
+  name: p.BASENAME.replace(/ Town$/, ""),
+  x: +p.INTPTLON,
+  y: +p.INTPTLAT,
+  geometry,
+}));
 const missing = CITIES.filter(c => !all.some(t => t.name === c));
 if (missing.length) throw new Error(`Gateway Cities not in TIGER: ${missing.join(", ")}`);
 const towns: Feature<TownShape>[] = all.flatMap(t => {

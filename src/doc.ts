@@ -103,8 +103,7 @@ const spy = new IntersectionObserver(
   entries => {
     for (const e of entries)
       if (e.isIntersecting)
-        for (const [id, a] of links)
-          id === e.target.id ? a.setAttribute("aria-current", "location") : a.removeAttribute("aria-current");
+        for (const [id, a] of links) id === e.target.id ? a.setAttribute("aria-current", "location") : a.removeAttribute("aria-current");
   },
   { rootMargin: "-20% 0px -75% 0px" },
 );
